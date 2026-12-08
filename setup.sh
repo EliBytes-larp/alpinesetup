@@ -26,23 +26,14 @@ TARGET_HOME=$(awk -F: -v u="$TARGET_USER" '$1 == u {print $6; exit}' /etc/passwd
 
 echo "==> Configuring system for user: $TARGET_USER (UID: $TARGET_UID)"
 
-echo "==> 1. Enabling repositories & updating..."
+echo "==> 1. Enabling repositories & updating index..."
 sed -i '/\/main$/s/^#//' /etc/apk/repositories
 sed -i '/\/community$/s/^#//' /etc/apk/repositories
-apk update && apk upgrade
+apk update
 
-echo "==> 2. Setting up udev, D-Bus, elogind & Polkit..."
-setup-devd udev
-apk add dbus dbus-x11 elogind polkit-elogind
-
-rc-update add dbus default
-rc-update add elogind default
-rc-service dbus start
-rc-service elogind start
-
-echo "==> 3. Installing Wi-Fi firmware & NetworkManager..."
+echo "==> 2. Installing Wi-Fi firmware & NetworkManager (anti-disconnect) first..."
 apk add linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
-    wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui
+    wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui iw
 
 mkdir -p /etc/NetworkManager/conf.d
 cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
@@ -55,15 +46,44 @@ managed=true
 
 [device]
 wifi.backend=wpa_supplicant
+
+[connection]
+wifi.powersave=2
+
+[connectivity]
+interval=0
 EOF
 
-rc-service wpa_supplicant stop 2>/dev/null || true
+# Disable kernel Wi-Fi power saving immediately on all active wireless interfaces
+for iface in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}'); do
+    iw dev "$iface" set power_save off 2>/dev/null || true
+done
+
+# Hand off cleanly to NetworkManager without dropping existing network mid-script
 rc-update del wpa_supplicant boot 2>/dev/null || true
 rc-update del wpa_supplicant default 2>/dev/null || true
+rc-update del networking boot 2>/dev/null || true
 rc-update add networkmanager default
-rc-service networkmanager start
 
-echo "==> 4. Installing PipeWire, WirePlumber, Audio Utils, USB/Trash & Filesystem Support..."
+if ! rc-service networkmanager status >/dev/null 2>&1; then
+    rc-service wpa_supplicant stop 2>/dev/null || true
+    rc-service networkmanager start
+    sleep 2
+fi
+
+echo "==> 3. Upgrading system packages..."
+apk upgrade
+
+echo "==> 4. Setting up udev, D-Bus, elogind & Polkit..."
+setup-devd udev
+apk add dbus dbus-x11 elogind polkit-elogind
+
+rc-update add dbus default
+rc-update add elogind default
+rc-service dbus start
+rc-service elogind start
+
+echo "==> 5. Installing PipeWire, WirePlumber, Audio Utils, USB/Trash & Filesystem Support..."
 apk add pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils alsa-utils alsa-ucm-conf sof-firmware rtkit \
     gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools
 
@@ -79,7 +99,11 @@ polkit.addRule(function(action, subject) {
 });
 EOF
 
-echo "==> 5. Creating Boot-Time User Session Service (Audio, D-Bus, GVFS/Trash & USB Automounting)..."
+echo "==> 6. Installing JetBrains Mono Nerd Font, Paper GTK Theme & Papirus Icons..."
+apk add fontconfig font-jetbrains-mono-nerd paper-gtk-theme papirus-icon-theme gtk+3.0
+fc-cache -f
+
+echo "==> 7. Configuring Runtime Env, OpenRC User Runlevels & Boot-Time User Session..."
 cat << EOF > /etc/profile.d/99-user-runtime.sh
 if [ "\$(id -u)" = "$TARGET_UID" ]; then
     export XDG_RUNTIME_DIR="/run/user/$TARGET_UID"
@@ -87,6 +111,9 @@ if [ "\$(id -u)" = "$TARGET_UID" ]; then
 fi
 EOF
 chmod +x /etc/profile.d/99-user-runtime.sh
+
+# Initialize OpenRC user runlevel directory so 'rc-update -U' works out of the box
+mkdir -p "$TARGET_HOME/.config/rc/runlevels/default"
 
 cat << EOF > /etc/init.d/user-session
 #!/sbin/openrc-run
@@ -134,7 +161,7 @@ chmod +x /etc/init.d/user-session
 rc-update add user-session default
 rc-service user-session start
 
-echo "==> 6. Configuring X11 Autostart Fallback (.xinitrc & XDG Desktop Entries)..."
+echo "==> 8. Configuring X11 Autostart Fallback (.xinitrc & XDG Desktop Entries)..."
 mkdir -p "$TARGET_HOME/.config/autostart"
 
 cat << 'EOF' > "$TARGET_HOME/.config/autostart/pipewire.desktop"
@@ -165,14 +192,14 @@ fi
 chown -R "$TARGET_UID:$TARGET_GID" "$TARGET_HOME/.config"
 [ -f "$TARGET_HOME/.xinitrc" ] && chown "$TARGET_UID:$TARGET_GID" "$TARGET_HOME/.xinitrc"
 
-echo "==> 7. Configuring All User Groups & Permissions..."
+echo "==> 9. Configuring All User Groups & Permissions..."
 ALL_GROUPS="wheel audio video input netdev plugdev rtkit storage optical disk cdrom floppy tape lp lpadmin dialout tty uucp users render kvm games"
 for grp in $ALL_GROUPS; do
     addgroup "$grp" 2>/dev/null || true
     addgroup "$TARGET_USER" "$grp" 2>/dev/null || true
 done
 
-echo "==> 8. Hardening & Disabling SSH..."
+echo "==> 10. Hardening & Disabling SSH..."
 if rc-service sshd status >/dev/null 2>&1 || [ -f /etc/init.d/sshd ]; then
     rc-service sshd stop 2>/dev/null || true
     rc-update del sshd default 2>/dev/null || true
@@ -186,8 +213,8 @@ fi
 echo ""
 echo "=================================================================="
 echo "Full minimal Alpine base setup complete for '$TARGET_USER'!"
-echo "1. Reboot now:     reboot"
+echo "1. Reboot now:     doas reboot"
 echo "2. Connect Wi-Fi:  nmtui"
-echo "3. Running at boot: NetworkManager, PipeWire, WirePlumber, GVFS Trash & USB Automount"
-echo "4. SSH locked down & disabled."
+echo "3. Installed:      PipeWire Audio, JetBrainsMono Nerd Font, Paper GTK & Papirus Icons"
+echo "4. Wi-Fi fix:      Power-saving disabled & conflicting boot services removed"
 echo "=================================================================="
