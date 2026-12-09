@@ -1,51 +1,41 @@
 # alpinesetup
 
-> `setup-desktop` is bloat and all I need is Wi-Fi, sound, USB/Trash, and permissions—so here I am.
+`setup-desktop` drags in way too much stuff. this script gives a fresh alpine install working wifi, pipewire audio, usb automounting, trash support, and full user perms on openrc—with zero xorg/wayland bloat or something like that o algo 
 
-Minimal POSIX `/bin/sh` post-install script that turns a fresh Alpine Linux installation into an Arch-like base system with working Wi-Fi, PipeWire audio, USB automounting, Trash support, and full user permissions—starting automatically at boot via OpenRC without Xorg/Wayland bloat.
-
-## Quick Run
-
-On a fresh Alpine install (works out of the box with BusyBox `wget`):
-
-```
-wget https://github.com/EliBytes-larp/alpinesetup
-sh ./setup.sh
-```
-
-Reboot once finished:
+## run it
 
 ```sh
+git clone https://github.com/EliBytes-larp/alpinesetup && cd alpinesetup
+doas sh ./setup.sh
 reboot
 ```
 
-## What It Configures
+## what it sets up
 
-- **Repositories & Device Management:** Enables `main` and `community` repos, switches from `mdev` to `eudev`, and sets up `dbus`, `elogind`, and `polkit`.
-- **Wi-Fi:** Installs `NetworkManager` (`nmtui`), `wpa_supplicant`, and broad wireless firmware (`rtw88`, `mt76`, etc.) enabled at boot.
-- **Audio:** Installs `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, and `sof-firmware`.
-- **Storage & Trash:** Installs `gvfs`, `udisks2`, `fuse3`, and filesystem drivers (`exfat`, `ntfs-3g`, `vfat`) with passwordless Polkit mounting rules for `plugdev`.
-- **Boot-Time User Session (`/etc/init.d/user-session`):** Automatically launches your user session D-Bus, PipeWire stack, and GVFS volume/trash daemons at boot—no `~/.xinitrc` hooks required.
-- **Permissions:** Auto-detects your non-root user and adds it to all hardware and system groups (`wheel`, `audio`, `video`, `input`, `netdev`, `plugdev`, `rtkit`, `storage`, `optical`, `render`, `kvm`, etc.).
+- **repos & session stack:** turns on `main` and `community`, switches from `mdev` to `udev`, and starts `dbus`, `elogind`, and `polkit`.
+- **wifi:** installs `networkmanager` (`nmtui`), `wpa_supplicant`, `iw`, and common wireless firmware (`rtw88`, `mt76`, etc.), disables wifi power saving so it doesn't drop mid-setup, and keeps `networkmanager` on at boot.
+- **audio:** sets up `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, and `sof-firmware`.
+- **usb & trash:** installs `gvfs`, `udisks2`, `fuse3`, and `exfat`/`ntfs-3g`/`vfat` drivers with passwordless polkit mounting rules for `plugdev`.
+- **boot service (`/etc/init.d/user-session`):** starts user d-bus, pipewire, wireplumber, and gvfs daemons automatically at boot for your user.
+- **groups & perms:** auto-detects your non-root user, adds all 12 groups (`wheel`, `audio`, `video`, `input`, `netdev`, `plugdev`, `storage`, `optical`, `render`, `kvm`, `dialout`, `lpadmin`), and configures passwordless `doas`/`sudo` + polkit rules.
 
-## Post-Reboot Quick Commands
+## after reboot
 
-- **Connect to Wi-Fi:**
-  ```sh
-  nmtui
-  ```
-- **Verify audio devices:**
-  ```sh
-  wpctl status
-  ```
-- **Volume keybind commands (for your WM):**
-  ```sh
-  wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
-  wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
-  wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
-  ```
-- **Trash / USB CLI checks:**
-  ```sh
-  gio trash <file>
-  udisksctl mount -b /dev/sdX1
-  ```
+connect wifi:
+```sh
+nmtui
+```
+
+check audio & wm volume binds:
+```sh
+wpctl status
+wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+```
+
+test trash & usb mounts:
+```sh
+gio trash <file>
+udisksctl mount -b /dev/sdX1
+```
