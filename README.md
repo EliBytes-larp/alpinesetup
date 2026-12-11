@@ -1,8 +1,8 @@
 # alpinesetup
 
-`setup-desktop` drags in way too much stuff. this script gives a fresh alpine install working wifi, pipewire audio, usb automounting, trash support, and full user perms on openrc—with zero xorg/wayland bloat or something like that o algo 
+Minimal post-install script for Alpine Linux. Configures Wi-Fi, PipeWire audio, USB mounting, trash support, and user permissions without Xorg or Wayland.
 
-## run it
+## Usage
 
 ```sh
 git clone https://github.com/EliBytes-larp/alpinesetup && cd alpinesetup
@@ -10,23 +10,24 @@ doas sh ./setup.sh
 reboot
 ```
 
-## what it sets up
+## Features
 
-- **repos & session stack:** turns on `main` and `community`, switches from `mdev` to `udev`, and starts `dbus`, `elogind`, and `polkit`.
-- **wifi:** installs `networkmanager` (`nmtui`), `wpa_supplicant`, `iw`, and common wireless firmware (`rtw88`, `mt76`, etc.), disables wifi power saving so it doesn't drop mid-setup, and keeps `networkmanager` on at boot.
-- **audio:** sets up `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, and `sof-firmware`.
-- **usb & trash:** installs `gvfs`, `udisks2`, `fuse3`, and `exfat`/`ntfs-3g`/`vfat` drivers with passwordless polkit mounting rules for `plugdev`.
-- **boot service (`/etc/init.d/user-session`):** starts user d-bus, pipewire, wireplumber, and gvfs daemons automatically at boot for your user.
-- **groups & perms:** auto-detects your non-root user, adds all 12 groups (`wheel`, `audio`, `video`, `input`, `netdev`, `plugdev`, `storage`, `optical`, `render`, `kvm`, `dialout`, `lpadmin`), and configures passwordless `doas`/`sudo` + polkit rules.
+- Enables `main` and `community` repositories
+- Switches from `mdev` to `udev` (`dbus`, `elogind`, `polkit`)
+- Configures Wi-Fi (`networkmanager`, `wpa_supplicant`, `iw`, firmware)
+- Sets up PipeWire audio (`pipewire`, `wireplumber`, `sof-firmware`)
+- Adds USB automounting and trash (`gvfs`, `udisks2`, `fuse3`, filesystem drivers)
+- Creates `/etc/init.d/user-session` to auto-start user daemons at boot
+- Adds user to hardware groups and enables passwordless `doas`/`sudo`
 
-## after reboot
+## Post-Reboot Commands
 
-connect wifi:
+Connect to Wi-Fi:
 ```sh
 nmtui
 ```
 
-check audio & wm volume binds:
+Adjust audio:
 ```sh
 wpctl status
 wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
@@ -34,8 +35,8 @@ wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 ```
 
-test trash & usb mounts:
+Mount drives and manage trash:
 ```sh
-gio trash <file>
 udisksctl mount -b /dev/sdX1
+gio trash <file>
 ```
