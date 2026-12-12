@@ -48,9 +48,13 @@ apk add --no-cache \
     gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools
 
 echo "-> Sound, USBs, disks & trash config"
-rc-update add dbus elogind default
+rc-update add cgroups boot 2>/dev/null || true
+rc-update add dbus default
+rc-update add elogind default
+rc-service cgroups start 2>/dev/null || true
 rc-service dbus start 2>/dev/null || true
 rc-service elogind start 2>/dev/null || true
+
 cat << 'EOF' > /etc/polkit-1/rules.d/10-udisks2.rules
 polkit.addRule(function(action, subject) {
     if ((action.id == "org.freedesktop.udisks2.filesystem-mount-system" ||
@@ -73,13 +77,15 @@ cat << EOF > /etc/init.d/user-session
 #!/sbin/openrc-run
 depend() {
     need dbus elogind
-    after sound localmount
+    after localmount
 }
 start() {
     ebegin "Starting user session for $USER_NAME"
-    mkdir -p /run/user/$USER_UID
-    chown $USER_UID:$USER_GID /run/user/$USER_UID
-    chmod 0700 /run/user/$USER_UID
+    if [ ! -d "/run/user/$USER_UID" ]; then
+        mkdir -p "/run/user/$USER_UID"
+        chown "$USER_UID:$USER_GID" "/run/user/$USER_UID"
+        chmod 0700 "/run/user/$USER_UID"
+    fi
     su -s /bin/sh "$USER_NAME" -c '
         export XDG_RUNTIME_DIR="/run/user/$USER_UID"
         if [ ! -S "\$XDG_RUNTIME_DIR/bus" ]; then
@@ -117,7 +123,7 @@ chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config"
 [ -f "$USER_HOME/.xinitrc" ] && chown "$USER_UID:$USER_GID" "$USER_HOME/.xinitrc"
 
 echo "-> Xorg base & removing sshd"
-command -v setup-xorg-base >/dev/null 2>&1 && doas -u "$USER_NAME" setup-xorg-base || echo "setup-xorg-base not found" >&2
+command -v setup-xorg-base >/dev/null 2>&1 && setup-xorg-base || echo "setup-xorg-base not found" >&2
 rc-service sshd stop 2>/dev/null || true
 rc-update del sshd boot default 2>/dev/null || true
 apk del --no-cache openssh openssh-server 2>/dev/null || true
