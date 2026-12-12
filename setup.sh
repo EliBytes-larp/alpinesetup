@@ -26,6 +26,7 @@ wifi_up() {
 
 echo "-> Repos, groups & permissions"
 sed -i -E 's|^#(https?://.*/(main\|community))|\1|' /etc/apk/repositories
+apk update
 apk add --no-cache doas
 for g in $GROUPS; do addgroup "$g" 2>/dev/null || true; addgroup "$USER_NAME" "$g" 2>/dev/null || true; done
 mkdir -p /etc/doas.d /etc/polkit-1/rules.d
@@ -37,42 +38,16 @@ polkit.addRule(function(action, subject) {
 });
 EOF
 
-echo "-> Wi-Fi & NetworkManager"
-wifi_up
-apk update
-apk add --no-cache linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui iw
-mkdir -p /etc/NetworkManager/conf.d
-cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
-[main]
-dhcp=internal
-plugins=ifupdown,keyfile
-
-[ifupdown]
-managed=true
-
-[device]
-wifi.backend=wpa_supplicant
-wifi.scan-rand-mac-address=no
-
-[connection]
-wifi.powersave=2
-
-[connectivity]
-interval=0
-EOF
-rc-service wpa_supplicant stop 2>/dev/null || true
-rc-update del wpa_supplicant boot default 2>/dev/null || true
-rc-update del networking boot 2>/dev/null || true
-rc-update add networkmanager default
-rc-service networkmanager restart 2>/dev/null || rc-service networkmanager start 2>/dev/null || true
-sleep 2
-wifi_up
-
-echo "-> Sound, USBs, disks & trash"
+echo "-> Installing all packages while current Wi-Fi is still active"
 setup-devd udev
-apk add --no-cache dbus dbus-x11 elogind polkit-elogind \
+apk add --no-cache \
+    linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
+    wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui iw \
+    dbus dbus-x11 elogind polkit-elogind \
     pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils alsa-utils alsa-ucm-conf sof-firmware rtkit \
     gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools
+
+echo "-> Sound, USBs, disks & trash config"
 rc-update add dbus elogind default
 rc-service dbus start 2>/dev/null || true
 rc-service elogind start 2>/dev/null || true
@@ -84,7 +59,6 @@ polkit.addRule(function(action, subject) {
         subject.isInGroup("plugdev")) return polkit.Result.YES;
 });
 EOF
-wifi_up
 
 echo "-> Boot & X11 autostart"
 cat << EOF > /etc/profile.d/99-user-runtime.sh
@@ -147,12 +121,68 @@ command -v setup-xorg-base >/dev/null 2>&1 && doas -u "$USER_NAME" setup-xorg-ba
 rc-service sshd stop 2>/dev/null || true
 rc-update del sshd boot default 2>/dev/null || true
 apk del --no-cache openssh openssh-server 2>/dev/null || true
+
+echo "-> Switching Wi-Fi to NetworkManager & migrating existing SSID"
+SAVED_SSID="$(awk -F'"' '/^[[:space:]]*ssid=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
+SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
+
+mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
+cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
+[main]
+dhcp=internal
+plugins=ifupdown,keyfile
+
+[ifupdown]
+managed=true
+
+[device]
+wifi.backend=wpa_supplicant
+wifi.scan-rand-mac-address=no
+
+[connection]
+wifi.powersave=2
+
+[connectivity]
+interval=0
+EOF
+
+if [ -n "$SAVED_SSID" ]; then
+    cat << EOF > "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
+[connection]
+id=${SAVED_SSID}
+type=wifi
+autoconnect=true
+
+[wifi]
+mode=infrastructure
+ssid=${SAVED_SSID}
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk=${SAVED_PSK}
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+EOF
+    chmod 0600 "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
+fi
+
+rc-service wpa_supplicant stop 2>/dev/null || true
+rc-update del wpa_supplicant boot default 2>/dev/null || true
+rc-update del networking boot 2>/dev/null || true
+rc-update add networkmanager default
+rc-service networkmanager restart 2>/dev/null || rc-service networkmanager start 2>/dev/null || true
+sleep 3
 wifi_up
+[ -n "$SAVED_SSID" ] && nmcli connection up "$SAVED_SSID" 2>/dev/null || true
 
 echo "=> Done for $USER_NAME."
 printf "Reboot now? [y/n] "
 read -r ans || ans="n"
 case "$ans" in
     [yY]|[yY][eE][sS]) reboot ;;
-    *) echo "=> Skipping reboot. Run 'nmtui' to connect Wi-Fi." ;;
+    *) echo "=> Skipping reboot. Run 'nmtui' if you need to switch Wi-Fi networks." ;;
 esac
