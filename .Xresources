@@ -6,7 +6,7 @@ Xft.rgba: rgb
 Xft.lcdfilter: lcddefault
 
 XTerm.vt100.faceName: DejaVu Sans Mono:style=Bold:antialias=true
-XTerm.vt100.faceSize: 10
+XTerm.vt100.faceSize: 12
 XTerm.vt100.scaleWidth: 1.0
 XTerm.vt100.scaleHeight: 1.0
 XTerm.vt100.forceBoxChars: true
@@ -36,7 +36,7 @@ XTerm.vt100.translations: #override \n\
     Ctrl <Key>minus: smaller-vt-font() \n\
     Ctrl <Key>0: set-vt-font(d)
 
-XTerm.vt100.internalBorder: 0
+XTerm.vt100.internalBorder: 2
 XTerm.borderWidth: 0
 XTerm.vt100.cursorBlink: true
 
