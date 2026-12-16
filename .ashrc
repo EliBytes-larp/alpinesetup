@@ -1,0 +1,53 @@
+case $- in *i*) ;; *) return ;; esac
+
+export EDITOR="hx"
+export VISUAL="hx"
+export PAGER="less -R"
+export CLICOLOR=1
+export PATH="$HOME/.local/bin:$PATH"
+export HISTFILE="$HOME/.ash_history"
+export HISTSIZE=5000
+
+case "$TERM" in
+    xterm*|rxvt*|alacritty|foot|tmux*) _t='\[\e]0;\w\a\]' ;;
+    *) _t='' ;;
+esac
+
+[ "$(id -u)" -eq 0 ] && PS1="${_t}\[\e[1;37m\]\w \[\e[1;31m\]#\[\e[0m\] " || PS1="${_t}\[\e[1;37m\]\w\ $\[\e[0m\] "
+unset _t
+
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ls='ls --color=auto -h'
+alias ll='ls --color=auto -lhA'
+alias la='ls --color=auto -A'
+alias cp='cp -iv'
+alias mv='mv -iv'
+alias rm='rm -iv'
+alias mkdir='mkdir -pv'
+alias grep='grep --color=auto'
+
+alias apki='doas apk add'
+alias apkr='doas apk del'
+alias apku='doas apk update && doas apk upgrade'
+alias apks='apk search -v'
+alias apkl='apk info'
+
+alias xreload='xrdb -load ~/.Xresources'
+alias xcfg='hx ~/.Xresources && xrdb -load ~/.Xresources'
+alias shcfg='hx ~/.ashrc && . ~/.ashrc'
+alias sysinfo='pfetch'
+
+extract() {
+    [ -f "$1" ] || return 1
+    case "$1" in
+        *.tar.bz2|*.tbz2) tar xjf "$1" ;;
+        *.tar.gz|*.tgz)   tar xzf "$1" ;;
+        *.tar.xz|*.txz)   tar xJf "$1" ;;
+        *.tar.zst)        tar --zstd -xf "$1" ;;
+        *.tar)            tar xf "$1" ;;
+        *.bz2)            bunzip2 "$1" ;;
+        *.gz)             gunzip "$1" ;;
+        *.zip)            unzip "$1" ;;
+    esac
+}

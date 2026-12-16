@@ -1,0 +1,76 @@
+Xft.dpi: 96
+Xft.antialias: true
+Xft.hinting: true
+Xft.hintstyle: hintslight
+Xft.rgba: rgb
+Xft.lcdfilter: lcddefault
+Xft.autohint: false
+
+*faceName: Iosevka Fixed:weight=regular
+*faceSize: 13
+*scaleWidth: 1.0
+*scaleHeight: 1.08
+*forceBoxChars: true
+*boldMode: false
+*colorBDMode: true
+*renderFont: true
+
+*termName: xterm-256color
+*locale: true
+*utf8: 2
+
+*saveLines: 10000
+*scrollBar: false
+*scrollTtyOutput: false
+*scrollKey: true
+*jumpScroll: true
+*fastScroll: true
+*visualBell: false
+*bellIsUrgent: true
+
+*metaSendsEscape: true
+*altIsNotMeta: true
+*altSendsEscape: true
+*selectToClipboard: true
+*disallowedWindowOps: 20,21,SetXProp
+*translations: #override \n\
+    Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
+    Ctrl Shift <Key>V: insert-selection(CLIPBOARD) \n\
+    Ctrl <Key>plus: larger-vt-font() \n\
+    Ctrl <Key>minus: smaller-vt-font() \n\
+    Ctrl <Key>0: set-vt-font(d)
+
+*internalBorder: 2
+*borderWidth: 0
+*borderColor: #2e3440
+*cursorBlink: true
+*cursorUnderLine: false
+*cursorOnTime: 600
+*cursorOffTime: 400
+
+*background: #2e3440
+*foreground: #d8dee9
+*cursorColor: #d8dee9
+*pointerColor: #d8dee9
+*pointerColorBackground: #2e3440
+*highlightColor: #434c5e
+*highlightTextColor: #eceff4
+
+*color0:  #3b4252
+*color1:  #bf616a
+*color2:  #a3be8c
+*color3:  #ebcb8b
+*color4:  #81a1c1
+*color5:  #b48ead
+*color6:  #88c0d0
+*color7:  #e5e9f0
+*color8:  #4c566a
+*color9:  #bf616a
+*color10: #a3be8c
+*color11: #ebcb8b
+*color12: #81a1c1
+*color13: #b48ead
+*color14: #8fbcbb
+*color15: #eceff4
+
+Mwm*fontList: -misc-fixed-medium-r-normal--14-130-75-75-c-70-iso10646-1
