@@ -24,14 +24,18 @@ detect_user() {
 }
 
 setup_privileges() {
-    step "Configuring repositories, groups & doas"
+    step "Configuring repositories, ALL groups & permissions"
     sed -i -E 's|^#(https?://.*/(main\|community))|\1|' /etc/apk/repositories
     apk update -q
     apk add -q --no-cache doas
     apk del -q mkrundir 2>/dev/null || true
 
-    for grp in wheel audio video input netdev plugdev storage optical render kvm dialout lpadmin; do
+    for grp in wheel audio video input netdev plugdev storage optical render kvm dialout lpadmin lp disk cdrom floppy tape usb games users; do
         addgroup "$grp" 2>/dev/null || true
+        addgroup "$USER_NAME" "$grp" 2>/dev/null || true
+    done
+
+    for grp in $(awk -F: '$3 < 1000 && $1 != "root" && $1 != "nobody" && $1 != "nogroup" {print $1}' /etc/group); do
         addgroup "$USER_NAME" "$grp" 2>/dev/null || true
     done
 
@@ -47,26 +51,26 @@ EOF
 }
 
 install_packages() {
-    step "Installing system, audio, storage, fonts & desktop packages"
+    step "Installing sound, Wi-Fi, USB, fonts & theme packages"
     setup-devd udev
     apk add -q --no-cache \
         linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
         wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui iw \
         dbus dbus-x11 elogind polkit-elogind \
-        pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils alsa-utils alsa-ucm-conf sof-firmware rtkit \
+        pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber pulseaudio-utils alsa-utils alsa-ucm-conf sof-firmware rtkit \
         pcmanfm gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools \
         fontconfig font-dejavu \
         papirus-icon-theme adwaita-icon-theme \
-        gsettings-desktop-schemas xdg-desktop-portal xdg-desktop-portal-gtk
+        gsettings-desktop-schemas
 }
 
 configure_services() {
-    step "Enabling services & removable media rules"
+    step "Enabling services & USB mount rules"
     rc-update add cgroups boot >/dev/null 2>&1 || true
     rc-update del cgroups default >/dev/null 2>&1 || true
     rc-service cgroups start >/dev/null 2>&1 || true
 
-    for svc in dbus elogind; do
+    for svc in dbus elogind alsa; do
         rc-update add "$svc" default >/dev/null 2>&1 || true
         rc-service "$svc" start >/dev/null 2>&1 || true
     done
@@ -82,7 +86,7 @@ EOF
 }
 
 configure_session() {
-    step "Configuring runtime environment, fonts & dark theme"
+    step "Configuring boot-time PipeWire, dark theme, Papirus icons & monospace font"
 
     cat << EOF > /etc/profile.d/99-user-runtime.sh
 if [ "\$(id -u)" = "$USER_UID" ]; then
@@ -118,10 +122,10 @@ EOF
 #!/sbin/openrc-run
 depend() {
     need dbus elogind
-    after localmount
+    after localmount alsa
 }
 start() {
-    ebegin "Starting user session for $USER_NAME"
+    ebegin "Starting PipeWire & USB volume monitor for $USER_NAME"
     if [ ! -d "/run/user/$USER_UID" ]; then
         mkdir -p "/run/user/$USER_UID"
         chown "$USER_UID:$USER_GID" "/run/user/$USER_UID"
@@ -134,21 +138,33 @@ start() {
             sleep 0.3
         fi
         export DBUS_SESSION_BUS_ADDRESS="unix:path=\$XDG_RUNTIME_DIR/bus"
-        pgrep -u "$USER_NAME" -x pipewire >/dev/null 2>&1 || /usr/bin/pipewire >/dev/null 2>&1 &
-        sleep 0.3
-        pgrep -u "$USER_NAME" -x pipewire-pulse >/dev/null 2>&1 || /usr/bin/pipewire-pulse >/dev/null 2>&1 &
-        pgrep -u "$USER_NAME" -x wireplumber >/dev/null 2>&1 || /usr/bin/wireplumber >/dev/null 2>&1 &
+
+        if [ -x /usr/libexec/pipewire-launcher ]; then
+            pgrep -u "$USER_NAME" -x pipewire >/dev/null 2>&1 || /usr/libexec/pipewire-launcher >/dev/null 2>&1 &
+        else
+            pgrep -u "$USER_NAME" -x pipewire >/dev/null 2>&1 || /usr/bin/pipewire >/dev/null 2>&1 &
+            sleep 0.3
+            pgrep -u "$USER_NAME" -x wireplumber >/dev/null 2>&1 || /usr/bin/wireplumber >/dev/null 2>&1 &
+            pgrep -u "$USER_NAME" -x pipewire-pulse >/dev/null 2>&1 || /usr/bin/pipewire-pulse >/dev/null 2>&1 &
+        fi
+
+        (
+            sleep 1.5
+            wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 2>/dev/null || true
+            wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.75 2>/dev/null || true
+        ) >/dev/null 2>&1 &
+
         [ -x /usr/libexec/gvfsd ] && ! pgrep -u "$USER_NAME" -x gvfsd >/dev/null 2>&1 && /usr/libexec/gvfsd >/dev/null 2>&1 &
         [ -x /usr/libexec/gvfs-udisks2-volume-monitor ] && ! pgrep -u "$USER_NAME" -x gvfs-udisks2-volume-monitor >/dev/null 2>&1 && /usr/libexec/gvfs-udisks2-volume-monitor >/dev/null 2>&1 &
     '
     eend \$?
 }
 stop() {
-    ebegin "Stopping user session for $USER_NAME"
+    ebegin "Stopping PipeWire & user daemons for $USER_NAME"
     pkill -u "$USER_NAME" -x gvfs-udisks2-volume-monitor 2>/dev/null || true
     pkill -u "$USER_NAME" -x gvfsd 2>/dev/null || true
-    pkill -u "$USER_NAME" -x wireplumber 2>/dev/null || true
     pkill -u "$USER_NAME" -x pipewire-pulse 2>/dev/null || true
+    pkill -u "$USER_NAME" -x wireplumber 2>/dev/null || true
     pkill -u "$USER_NAME" -x pipewire 2>/dev/null || true
     eend 0
 }
@@ -157,7 +173,7 @@ EOF
     rc-update add user-session default >/dev/null 2>&1
     rc-service user-session restart >/dev/null 2>&1 || rc-service user-session start >/dev/null 2>&1 || true
 
-    mkdir -p "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0" "$USER_HOME/.config/xdg-desktop-portal" "$USER_HOME/.config/fontconfig"
+    mkdir -p "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0" "$USER_HOME/.config/fontconfig"
 
     cat << 'EOF' > "$USER_HOME/.config/fontconfig/fonts.conf"
 <?xml version="1.0"?>
@@ -171,6 +187,18 @@ EOF
     <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>
   </match>
   <alias>
+    <family>sans-serif</family>
+    <prefer>
+      <family>DejaVu Sans Mono</family>
+    </prefer>
+  </alias>
+  <alias>
+    <family>serif</family>
+    <prefer>
+      <family>DejaVu Sans Mono</family>
+    </prefer>
+  </alias>
+  <alias>
     <family>monospace</family>
     <prefer>
       <family>DejaVu Sans Mono</family>
@@ -179,14 +207,13 @@ EOF
 </fontconfig>
 EOF
 
-    printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\n" \
+    printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\ngtk-font-name=DejaVu Sans Mono 10\n" \
         > "$USER_HOME/.config/gtk-3.0/settings.ini"
 
-    printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\n\n[AdwStyleManager]\ncolor-scheme=ADW_COLOR_SCHEME_PREFER_DARK\n" \
+    printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\ngtk-font-name=DejaVu Sans Mono 10\n\n[AdwStyleManager]\ncolor-scheme=ADW_COLOR_SCHEME_PREFER_DARK\n" \
         > "$USER_HOME/.config/gtk-4.0/settings.ini"
 
-    printf 'gtk-theme-name="Adwaita-dark"\ngtk-icon-theme-name="Papirus-Dark"\n' > "$USER_HOME/.gtkrc-2.0"
-    printf "[preferred]\ndefault=gtk\n" > "$USER_HOME/.config/xdg-desktop-portal/portals.conf"
+    printf 'gtk-theme-name="Adwaita-dark"\ngtk-icon-theme-name="Papirus-Dark"\ngtk-font-name="DejaVu Sans Mono 10"\n' > "$USER_HOME/.gtkrc-2.0"
 
     su -s /bin/sh "$USER_NAME" -c '
         export XDG_RUNTIME_DIR="/run/user/'"$USER_UID"'"
@@ -194,6 +221,8 @@ EOF
         gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface icon-theme "Papirus-Dark" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface font-name "DejaVu Sans Mono 10" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface document-font-name "DejaVu Sans Mono 10" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface monospace-font-name "DejaVu Sans Mono 10" 2>/dev/null || true
     '
 
@@ -202,6 +231,11 @@ EOF
 
     cat << EOF > "$USER_HOME/.xinitrc"
 #!/bin/sh
+export XDG_RUNTIME_DIR="/run/user/\$(id -u)"
+if [ -S "\$XDG_RUNTIME_DIR/bus" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=\$XDG_RUNTIME_DIR/bus"
+    dbus-update-activation-environment DISPLAY XAUTHORITY >/dev/null 2>&1 || true
+fi
 [ -f "\$HOME/.Xresources" ] && xrdb -merge "\$HOME/.Xresources"
 exec $WM_EXEC
 EOF
@@ -306,3 +340,4 @@ main() {
 }
 
 main "$@"
+
