@@ -9,9 +9,9 @@ if [ "$(id -u)" -ne 0 ]; then
     exec su -c "sh '$0' $*" root
 fi
 
-step() { printf "\n\033[1;36m->\033[0m \033[1m%s\033[0m\n" "$1"; }
+step() { printf "\n\033[1;34m->\033[0m \033[1m%s\033[0m\n" "$1"; }
 sub()  { printf "   \033[2m->\033[0m %s\n" "$1"; }
-ok()   { printf "\n\033[1;32m->\033[0m \033[1m%s\033[0m\n" "$1"; }
+ok()   { printf "\n\033[1;36m->\033[0m \033[1m%s\033[0m\n" "$1"; }
 die()  { printf "\n\033[1;31m->\033[0m %s\n" "$1" >&2; exit 1; }
 warn() { printf "   \033[1;33m->\033[0m %s\n" "$1" >&2; }
 
@@ -37,7 +37,7 @@ setup_privileges() {
 
     mkdir -p /etc/doas.d /etc/polkit-1/rules.d
     printf "permit nopass %s\n" "$USER_NAME" > "/etc/doas.d/10-$USER_NAME.conf"
-    chmod 0644 "/etc/doas.d/10-$USER_NAME.conf"
+    chmod 0600 "/etc/doas.d/10-$USER_NAME.conf"
 
     cat << EOF > /etc/polkit-1/rules.d/00-admin-all.rules
 polkit.addRule(function(action, subject) {
@@ -47,7 +47,7 @@ EOF
 }
 
 install_packages() {
-    step "Installing firmware, audio, storage, fonts & desktop packages"
+    step "Installing system, audio, storage, fonts & desktop packages"
     setup-devd udev
     apk add -q --no-cache \
         linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
@@ -55,7 +55,7 @@ install_packages() {
         dbus dbus-x11 elogind polkit-elogind \
         pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils alsa-utils alsa-ucm-conf sof-firmware rtkit \
         pcmanfm gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools \
-        fontconfig font-iosevka-base font-dejavu \
+        fontconfig font-dejavu \
         papirus-icon-theme adwaita-icon-theme \
         gsettings-desktop-schemas xdg-desktop-portal xdg-desktop-portal-gtk
 }
@@ -95,6 +95,7 @@ if [ "\$(id -u)" = "$USER_UID" ]; then
 fi
 export GTK_THEME="Adwaita:dark"
 export GTK2_RC_FILES="$USER_HOME/.gtkrc-2.0"
+export ENV="\$HOME/.ashrc"
 EOF
     chmod 0755 /etc/profile.d/99-user-runtime.sh
 
@@ -102,6 +103,7 @@ EOF
     if ! grep -q "XDG_RUNTIME_DIR=" "$USER_HOME/.profile" 2>/dev/null; then
         cat << 'EOF' >> "$USER_HOME/.profile"
 
+export ENV="$HOME/.ashrc"
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 if [ ! -d "$XDG_RUNTIME_DIR" ]; then
     mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || export XDG_RUNTIME_DIR="/tmp/xdg-$(id -u)-runtime"
@@ -143,7 +145,11 @@ start() {
 }
 stop() {
     ebegin "Stopping user session for $USER_NAME"
-    pkill -u "$USER_NAME" -x gvfs-udisks2-volume-monitor gvfsd wireplumber pipewire-pulse pipewire 2>/dev/null || true
+    pkill -u "$USER_NAME" -x gvfs-udisks2-volume-monitor 2>/dev/null || true
+    pkill -u "$USER_NAME" -x gvfsd 2>/dev/null || true
+    pkill -u "$USER_NAME" -x wireplumber 2>/dev/null || true
+    pkill -u "$USER_NAME" -x pipewire-pulse 2>/dev/null || true
+    pkill -u "$USER_NAME" -x pipewire 2>/dev/null || true
     eend 0
 }
 EOF
@@ -151,7 +157,7 @@ EOF
     rc-update add user-session default >/dev/null 2>&1
     rc-service user-session restart >/dev/null 2>&1 || rc-service user-session start >/dev/null 2>&1 || true
 
-    mkdir -p "$USER_HOME/.config/autostart" "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0" "$USER_HOME/.config/xdg-desktop-portal" "$USER_HOME/.config/fontconfig"
+    mkdir -p "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0" "$USER_HOME/.config/xdg-desktop-portal" "$USER_HOME/.config/fontconfig"
 
     cat << 'EOF' > "$USER_HOME/.config/fontconfig/fonts.conf"
 <?xml version="1.0"?>
@@ -167,7 +173,6 @@ EOF
   <alias>
     <family>monospace</family>
     <prefer>
-      <family>Iosevka Term</family>
       <family>DejaVu Sans Mono</family>
     </prefer>
   </alias>
@@ -189,19 +194,15 @@ EOF
         gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface icon-theme "Papirus-Dark" 2>/dev/null || true
-        gsettings set org.gnome.desktop.interface monospace-font-name "Iosevka Term 12" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface monospace-font-name "DejaVu Sans Mono 10" 2>/dev/null || true
     '
-
-    for app in pipewire wireplumber pipewire-pulse; do
-        printf "[Desktop Entry]\nType=Application\nName=%s\nExec=/usr/bin/%s\n" "$app" "$app" > "$USER_HOME/.config/autostart/$app.desktop"
-    done
 
     WM_EXEC="$(awk '/^[[:space:]]*exec[[:space:]]+/{sub(/^[[:space:]]*exec[[:space:]]+(dbus-run-session[[:space:]]+)?/, ""); print; exit}' "$USER_HOME/.xinitrc" 2>/dev/null || true)"
     [ -n "$WM_EXEC" ] || WM_EXEC="mwm"
 
     cat << EOF > "$USER_HOME/.xinitrc"
 #!/bin/sh
-
+[ -f "\$HOME/.Xresources" ] && xrdb -merge "\$HOME/.Xresources"
 exec $WM_EXEC
 EOF
     chmod +x "$USER_HOME/.xinitrc"
@@ -230,65 +231,78 @@ migrate_wifi() {
     SAVED_SSID="$(awk -F'"' '/^[[:space:]]*ssid=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
     SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
 
-mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
-cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
+    mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
+    cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
 [main]
 dhcp=internal
 plugins=ifupdown,keyfile
+
 [ifupdown]
 managed=true
+
 [device]
 wifi.backend=wpa_supplicant
 wifi.scan-rand-mac-address=no
+
 [connection]
 wifi.powersave=2
+
 [connectivity]
 interval=0
 EOF
-if [ -n "$SAVED_SSID" ]; then
-cat << EOF > "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
+
+    if [ -n "$SAVED_SSID" ]; then
+        SAFE_ID="$(printf '%s' "$SAVED_SSID" | tr -c 'A-Za-z0-9._-' '_')"
+        cat << EOF > "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
 [connection]
 id=${SAVED_SSID}
 type=wifi
 autoconnect=true
+
 [wifi]
 mode=infrastructure
 ssid=${SAVED_SSID}
+
 [wifi-security]
 key-mgmt=wpa-psk
 psk=${SAVED_PSK}
+
 [ipv4]
 method=auto
+
 [ipv6]
 method=auto
 EOF
-chmod 0600 "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
-sub "Imported $SAVED_SSID"
-fi
-rc-service wpa_supplicant stop >/dev/null 2>&1 || true
-rc-update del wpa_supplicant boot default >/dev/null 2>&1 || true
-rc-update del networking boot >/dev/null 2>&1 || true
-rc-update add networkmanager default >/dev/null 2>&1
-rc-service networkmanager restart >/dev/null 2>&1 || rc-service networkmanager start >/dev/null 2>&1 || true
-sleep 3
-wifi_up
-[ -n "$SAVED_SSID" ] && nmcli connection up "$SAVED_SSID" >/dev/null 2>&1 || true
+        chmod 0600 "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
+        sub "Imported $SAVED_SSID"
+    fi
+
+    rc-service wpa_supplicant stop >/dev/null 2>&1 || true
+    rc-update del wpa_supplicant boot default >/dev/null 2>&1 || true
+    rc-update del networking boot >/dev/null 2>&1 || true
+    rc-update add networkmanager default >/dev/null 2>&1
+    rc-service networkmanager restart >/dev/null 2>&1 || rc-service networkmanager start >/dev/null 2>&1 || true
+    sleep 3
+    wifi_up
+    [ -n "$SAVED_SSID" ] && nmcli connection up "$SAVED_SSID" >/dev/null 2>&1 || true
 }
+
 main() {
-detect_user
-sub "User: $USER_NAME ($USER_UID)"
-setup_privileges
-install_packages
-configure_services
-configure_session
-setup_xorg
-migrate_wifi
-ok "Setup complete"
-printf "   Reboot now? [y/N] "
-read -r ans || ans="n"
-case "$ans" in
-[yY]|[yY][eE][sS]) reboot ;;
-*) sub "Run nmtui to manage Wi-Fi" ;;
-esac
+    detect_user
+    sub "User: $USER_NAME ($USER_UID)"
+    setup_privileges
+    install_packages
+    configure_services
+    configure_session
+    setup_xorg
+    migrate_wifi
+    ok "Setup complete"
+    printf "   Reboot now? [y/N] "
+    read -r ans || ans="n"
+    case "$ans" in
+        [yY]|[yY][eE][sS]) reboot ;;
+        *) sub "Run nmtui to manage Wi-Fi" ;;
+    esac
 }
+
 main "$@"
