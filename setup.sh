@@ -55,7 +55,7 @@ install_packages() {
         dbus dbus-x11 elogind polkit-elogind \
         pipewire pipewire-pulse pipewire-alsa wireplumber pulseaudio-utils alsa-utils alsa-ucm-conf sof-firmware rtkit \
         pcmanfm gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools \
-        xterm helix fontconfig font-iosevka font-iosevka-base font-dejavu \
+        fontconfig font-iosevka-base font-dejavu \
         papirus-icon-theme adwaita-icon-theme \
         gsettings-desktop-schemas xdg-desktop-portal xdg-desktop-portal-gtk
 }
@@ -80,8 +80,9 @@ polkit.addRule(function(action, subject) {
 });
 EOF
 }
+
 configure_session() {
-    step "Configuring runtime environment, fonts, Xresources, ashrc & dark theme"
+    step "Configuring runtime environment, fonts & dark theme"
 
     cat << EOF > /etc/profile.d/99-user-runtime.sh
 if [ "\$(id -u)" = "$USER_UID" ]; then
@@ -110,139 +111,7 @@ fi
 [ -S "$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 EOF
     fi
-    grep -q 'ENV=' "$USER_HOME/.profile" 2>/dev/null || printf 'export ENV="$HOME/.ashrc"\n' >> "$USER_HOME/.profile"
 
-    cat << 'EOF' > "$USER_HOME/.ashrc"
-case $- in *i*) ;; *) return ;; esac
-
-export EDITOR="hx"
-export VISUAL="hx"
-export PAGER="less -R"
-export CLICOLOR=1
-export PATH="$HOME/.local/bin:$PATH"
-export HISTFILE="$HOME/.ash_history"
-export HISTSIZE=5000
-
-case "$TERM" in
-    xterm*|rxvt*|alacritty|foot|tmux*) _t='\[\e]0;\w\a\]' ;;
-    *) _t='' ;;
-esac
-
-[ "$(id -u)" -eq 0 ] && PS1="${_t}\[\e[1;37m\]\w \[\e[1;31m\]#\[\e[0m\] " || PS1="${_t}\[\e[1;37m\]\w \$\[\e[0m\] "
-unset _t
-
-alias ..='cd ..'
-alias ...='cd ../..'
-alias ls='ls --color=auto -h'
-alias ll='ls --color=auto -lhA'
-alias la='ls --color=auto -A'
-alias cp='cp -iv'
-alias mv='mv -iv'
-alias rm='rm -iv'
-alias mkdir='mkdir -pv'
-alias grep='grep --color=auto'
-
-alias apki='doas apk add'
-alias apkr='doas apk del'
-alias apku='doas apk update && doas apk upgrade'
-alias apks='apk search -v'
-alias apkl='apk info'
-
-alias xreload='xrdb -load ~/.Xresources'
-alias xcfg='hx ~/.Xresources && xrdb -load ~/.Xresources'
-alias shcfg='hx ~/.ashrc && . ~/.ashrc'
-alias sysinfo='pfetch'
-
-extract() {
-    [ -f "$1" ] || return 1
-    case "$1" in
-        *.tar.bz2|*.tbz2) tar xjf "$1" ;;
-        *.tar.gz|*.tgz)   tar xzf "$1" ;;
-        *.tar.xz|*.txz)   tar xJf "$1" ;;
-        *.tar.zst)        tar --zstd -xf "$1" ;;
-        *.tar)            tar xf "$1" ;;
-        *.bz2)            bunzip2 "$1" ;;
-        *.gz)             gunzip "$1" ;;
-        *.zip)            unzip "$1" ;;
-    esac
-}
-EOF
-
-    cat << 'EOF' > "$USER_HOME/.Xresources"
-Xft.dpi: 120
-Xft.antialias: true
-Xft.hinting: true
-Xft.hintstyle: hintslight
-Xft.rgba: rgb
-Xft.lcdfilter: lcddefault
-
-*faceName: Iosevka Fixed:weight=bold
-*faceSize: 10
-*scaleWidth: 1.0
-*scaleHeight: 1.0
-*forceBoxChars: true
-*boldMode: true
-*colorBDMode: true
-*renderFont: true
-
-*termName: xterm-256color
-*locale: true
-*utf8: 2
-
-*saveLines: 10000
-*scrollBar: false
-*scrollTtyOutput: false
-*scrollKey: true
-*jumpScroll: true
-*fastScroll: true
-*visualBell: false
-*bellIsUrgent: true
-
-*metaSendsEscape: true
-*altIsNotMeta: true
-*altSendsEscape: true
-*selectToClipboard: true
-*disallowedWindowOps: 20,21,SetXProp
-*translations: #override \n\
-    Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
-    Ctrl Shift <Key>V: insert-selection(CLIPBOARD) \n\
-    Ctrl <Key>plus: larger-vt-font() \n\
-    Ctrl <Key>minus: smaller-vt-font() \n\
-    Ctrl <Key>0: set-vt-font(d)
-
-*internalBorder: 2
-*borderWidth: 0
-*borderColor: #000000
-*cursorBlink: true
-*cursorUnderLine: true
-*cursorOnTime: 600
-*cursorOffTime: 400
-
-*background: #000000
-*foreground: #e6e6e6
-*cursorColor: #ffffff
-*pointerColor: #ffffff
-*pointerColorBackground: #000000
-*highlightColor: #262626
-*highlightTextColor: #ffffff
-
-*color0:  #1a1a1a
-*color1:  #ff5f5f
-*color2:  #5fd787
-*color3:  #ffd75f
-*color4:  #5fafff
-*color5:  #d787ff
-*color6:  #5fd7d7
-*color7:  #d0d0d0
-*color8:  #585858
-*color9:  #ff8787
-*color10: #87ffaf
-*color11: #ffff87
-*color12: #87d7ff
-*color13: #ffafff
-*color14: #87ffff
-*color15: #ffffff
-EOF
     cat << EOF > /etc/init.d/user-session
 #!/sbin/openrc-run
 depend() {
@@ -298,7 +167,6 @@ EOF
   <alias>
     <family>monospace</family>
     <prefer>
-      <family>Iosevka Fixed</family>
       <family>Iosevka Term</family>
       <family>DejaVu Sans Mono</family>
     </prefer>
@@ -321,7 +189,7 @@ EOF
         gsettings set org.gnome.desktop.interface color-scheme "prefer-dark" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface icon-theme "Papirus-Dark" 2>/dev/null || true
-        gsettings set org.gnome.desktop.interface monospace-font-name "Iosevka Fixed 10" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface monospace-font-name "Iosevka Term 12" 2>/dev/null || true
     '
 
     for app in pipewire wireplumber pipewire-pulse; do
@@ -333,12 +201,12 @@ EOF
 
     cat << EOF > "$USER_HOME/.xinitrc"
 #!/bin/sh
-[ -f "\$HOME/.Xresources" ] && xrdb -merge "\$HOME/.Xresources"
+
 exec $WM_EXEC
 EOF
     chmod +x "$USER_HOME/.xinitrc"
 
-    chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config" "$USER_HOME/.gtkrc-2.0" "$USER_HOME/.profile" "$USER_HOME/.ashrc" "$USER_HOME/.Xresources" "$USER_HOME/.xinitrc"
+    chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config" "$USER_HOME/.gtkrc-2.0" "$USER_HOME/.profile" "$USER_HOME/.xinitrc"
     fc-cache -f >/dev/null 2>&1 || true
 }
 
@@ -362,79 +230,65 @@ migrate_wifi() {
     SAVED_SSID="$(awk -F'"' '/^[[:space:]]*ssid=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
     SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
 
-    mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
-    cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
+mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
+cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
 [main]
 dhcp=internal
 plugins=ifupdown,keyfile
-
 [ifupdown]
 managed=true
-
 [device]
 wifi.backend=wpa_supplicant
 wifi.scan-rand-mac-address=no
-
 [connection]
 wifi.powersave=2
-
 [connectivity]
 interval=0
 EOF
-
-    if [ -n "$SAVED_SSID" ]; then
-        cat << EOF > "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
+if [ -n "$SAVED_SSID" ]; then
+cat << EOF > "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
 [connection]
 id=${SAVED_SSID}
 type=wifi
 autoconnect=true
-
 [wifi]
 mode=infrastructure
 ssid=${SAVED_SSID}
-
 [wifi-security]
 key-mgmt=wpa-psk
 psk=${SAVED_PSK}
-
 [ipv4]
 method=auto
-
 [ipv6]
 method=auto
 EOF
-        chmod 0600 "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
-        sub "Imported $SAVED_SSID"
-    fi
-
-    rc-service wpa_supplicant stop >/dev/null 2>&1 || true
-    rc-update del wpa_supplicant boot default >/dev/null 2>&1 || true
-    rc-update del networking boot >/dev/null 2>&1 || true
-    rc-update add networkmanager default >/dev/null 2>&1
-    rc-service networkmanager restart >/dev/null 2>&1 || rc-service networkmanager start >/dev/null 2>&1 || true
-    sleep 3
-    wifi_up
-    [ -n "$SAVED_SSID" ] && nmcli connection up "$SAVED_SSID" >/dev/null 2>&1 || true
+chmod 0600 "/etc/NetworkManager/system-connections/${SAVED_SSID}.nmconnection"
+sub "Imported $SAVED_SSID"
+fi
+rc-service wpa_supplicant stop >/dev/null 2>&1 || true
+rc-update del wpa_supplicant boot default >/dev/null 2>&1 || true
+rc-update del networking boot >/dev/null 2>&1 || true
+rc-update add networkmanager default >/dev/null 2>&1
+rc-service networkmanager restart >/dev/null 2>&1 || rc-service networkmanager start >/dev/null 2>&1 || true
+sleep 3
+wifi_up
+[ -n "$SAVED_SSID" ] && nmcli connection up "$SAVED_SSID" >/dev/null 2>&1 || true
 }
-
 main() {
-    detect_user
-    sub "User: $USER_NAME ($USER_UID)"
-
-    setup_privileges
-    install_packages
-    configure_services
-    configure_session
-    setup_xorg
-    migrate_wifi
-
-    ok "Setup complete"
-    printf "   Reboot now? [y/N] "
-    read -r ans || ans="n"
-    case "$ans" in
-        [yY]|[yY][eE][sS]) reboot ;;
-        *) sub "Run nmtui to manage Wi-Fi" ;;
-    esac
+detect_user
+sub "User: $USER_NAME ($USER_UID)"
+setup_privileges
+install_packages
+configure_services
+configure_session
+setup_xorg
+migrate_wifi
+ok "Setup complete"
+printf "   Reboot now? [y/N] "
+read -r ans || ans="n"
+case "$ans" in
+[yY]|[yY][eE][sS]) reboot ;;
+*) sub "Run nmtui to manage Wi-Fi" ;;
+esac
 }
-
 main "$@"
