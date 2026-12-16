@@ -38,7 +38,8 @@ XTerm.vt100.translations: #override \n\
 
 XTerm.vt100.internalBorder: 2
 XTerm.borderWidth: 0
-XTerm.vt100.cursorBlink: true
+XTerm.vt100.cursorBlink: false
+XTerm.vt100.cursorUnderLine: true
 
 *background: #2e3440
 *foreground: #d8dee9
