@@ -24,36 +24,37 @@ detect_user() {
 }
 
 setup_privileges() {
-    step "Configuring repositories, ALL groups & permissions"
-    sed -i -E 's|^#(https?://.*/(main\|community))|\1|' /etc/apk/repositories
+    step "Configuring repositories, hardware groups & polkit rules"
+    sed -i 's|^#\(https\?://.*/main\)|\1|; s|^#\(https\?://.*/community\)|\1|' /etc/apk/repositories
     apk update -q
-    apk add -q --no-cache doas
+    apk add -q doas
     apk del -q mkrundir 2>/dev/null || true
 
     for grp in wheel audio video input netdev plugdev storage optical render kvm dialout lpadmin lp disk cdrom floppy tape usb games users; do
         addgroup "$grp" 2>/dev/null || true
-        addgroup "$USER_NAME" "$grp" 2>/dev/null || true
     done
 
-    for grp in $(awk -F: '$3 < 1000 && $1 != "root" && $1 != "nobody" && $1 != "nogroup" {print $1}' /etc/group); do
-        addgroup "$USER_NAME" "$grp" 2>/dev/null || true
+    for u in $(awk -F: '$3 >= 1000 && $1 != "nobody" {print $1}' /etc/passwd); do
+        for g in $(awk -F: '$3 < 1000 && $1 !~ /^(wheel|audio|video|input|netdev|plugdev|storage|optical|render|kvm|dialout|lpadmin|lp|disk|cdrom|floppy|tape|usb|games|users)$/{print $1}' /etc/group); do
+            deluser "$u" "$g" 2>/dev/null || true
+        done
+        for grp in wheel audio video input netdev plugdev storage optical render kvm dialout lpadmin users; do
+            addgroup "$u" "$grp" 2>/dev/null || true
+        done
     done
 
-    mkdir -p /etc/doas.d /etc/polkit-1/rules.d
-    printf "permit nopass %s\n" "$USER_NAME" > "/etc/doas.d/10-$USER_NAME.conf"
-    chmod 0600 "/etc/doas.d/10-$USER_NAME.conf"
-
-    cat << EOF > /etc/polkit-1/rules.d/00-admin-all.rules
+    mkdir -p /etc/polkit-1/rules.d
+    cat << 'POLKIT' > /etc/polkit-1/rules.d/00-admin-all.rules
 polkit.addRule(function(action, subject) {
-    if (subject.user == "$USER_NAME" || subject.isInGroup("wheel")) return polkit.Result.YES;
+    if (subject.isInGroup("wheel")) return polkit.Result.YES;
 });
-EOF
+POLKIT
 }
 
 install_packages() {
     step "Installing sound, Wi-Fi, USB, fonts & theme packages"
     setup-devd udev
-    apk add -q --no-cache \
+    apk add -q \
         linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
         wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui iw \
         dbus dbus-x11 elogind polkit-elogind \
@@ -75,50 +76,35 @@ configure_services() {
         rc-service "$svc" start >/dev/null 2>&1 || true
     done
 
-    cat << 'EOF' > /etc/polkit-1/rules.d/10-udisks2.rules
+    cat << 'UDISKS' > /etc/polkit-1/rules.d/10-udisks2.rules
 polkit.addRule(function(action, subject) {
     if ((action.id == "org.freedesktop.udisks2.filesystem-mount-system" ||
          action.id == "org.freedesktop.udisks2.filesystem-mount" ||
          action.id == "org.freedesktop.udisks2.eject-media") &&
         subject.isInGroup("plugdev")) return polkit.Result.YES;
 });
-EOF
+UDISKS
 }
-
 configure_session() {
     step "Configuring boot-time PipeWire, dark theme, Papirus icons & monospace font"
 
-    cat << EOF > /etc/profile.d/99-user-runtime.sh
-if [ "\$(id -u)" = "$USER_UID" ]; then
-    export XDG_RUNTIME_DIR="/run/user/$USER_UID"
-    if [ ! -d "\$XDG_RUNTIME_DIR" ]; then
-        mkdir -p "\$XDG_RUNTIME_DIR" 2>/dev/null || true
-        chmod 0700 "\$XDG_RUNTIME_DIR" 2>/dev/null || true
+    cat << 'PROF' > /etc/profile.d/99-user-runtime.sh
+if [ "$(id -u)" -ge 1000 ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+    if [ ! -d "$XDG_RUNTIME_DIR" ]; then
+        mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || export XDG_RUNTIME_DIR="/tmp/xdg-$(id -u)-runtime"
+        mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
+        chmod 0700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
     fi
-    [ -S "\$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=\$XDG_RUNTIME_DIR/bus"
+    [ -S "$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 fi
 export GTK_THEME="Adwaita:dark"
-export GTK2_RC_FILES="$USER_HOME/.gtkrc-2.0"
-export ENV="\$HOME/.ashrc"
-EOF
+export GTK2_RC_FILES="$HOME/.gtkrc-2.0"
+export ENV="$HOME/.ashrc"
+PROF
     chmod 0755 /etc/profile.d/99-user-runtime.sh
 
-    touch "$USER_HOME/.profile"
-    if ! grep -q "XDG_RUNTIME_DIR=" "$USER_HOME/.profile" 2>/dev/null; then
-        cat << 'EOF' >> "$USER_HOME/.profile"
-
-export ENV="$HOME/.ashrc"
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-if [ ! -d "$XDG_RUNTIME_DIR" ]; then
-    mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || export XDG_RUNTIME_DIR="/tmp/xdg-$(id -u)-runtime"
-    mkdir -p "$XDG_RUNTIME_DIR"
-    chmod 0700 "$XDG_RUNTIME_DIR"
-fi
-[ -S "$XDG_RUNTIME_DIR/bus" ] && export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-EOF
-    fi
-
-    cat << EOF > /etc/init.d/user-session
+    cat << INIT > /etc/init.d/user-session
 #!/sbin/openrc-run
 depend() {
     need dbus elogind
@@ -168,14 +154,14 @@ stop() {
     pkill -u "$USER_NAME" -x pipewire 2>/dev/null || true
     eend 0
 }
-EOF
+INIT
     chmod 0755 /etc/init.d/user-session
     rc-update add user-session default >/dev/null 2>&1
     rc-service user-session restart >/dev/null 2>&1 || rc-service user-session start >/dev/null 2>&1 || true
 
     mkdir -p "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0" "$USER_HOME/.config/fontconfig"
 
-    cat << 'EOF' > "$USER_HOME/.config/fontconfig/fonts.conf"
+    cat << 'FONT' > "$USER_HOME/.config/fontconfig/fonts.conf"
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
@@ -188,24 +174,18 @@ EOF
   </match>
   <alias>
     <family>sans-serif</family>
-    <prefer>
-      <family>DejaVu Sans Mono</family>
-    </prefer>
+    <prefer><family>DejaVu Sans Mono</family></prefer>
   </alias>
   <alias>
     <family>serif</family>
-    <prefer>
-      <family>DejaVu Sans Mono</family>
-    </prefer>
+    <prefer><family>DejaVu Sans Mono</family></prefer>
   </alias>
   <alias>
     <family>monospace</family>
-    <prefer>
-      <family>DejaVu Sans Mono</family>
-    </prefer>
+    <prefer><family>DejaVu Sans Mono</family></prefer>
   </alias>
 </fontconfig>
-EOF
+FONT
 
     printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\ngtk-font-name=DejaVu Sans Mono 10\n" \
         > "$USER_HOME/.config/gtk-3.0/settings.ini"
@@ -229,7 +209,7 @@ EOF
     WM_EXEC="$(awk '/^[[:space:]]*exec[[:space:]]+/{sub(/^[[:space:]]*exec[[:space:]]+(dbus-run-session[[:space:]]+)?/, ""); print; exit}' "$USER_HOME/.xinitrc" 2>/dev/null || true)"
     [ -n "$WM_EXEC" ] || WM_EXEC="mwm"
 
-    cat << EOF > "$USER_HOME/.xinitrc"
+    cat << XINIT > "$USER_HOME/.xinitrc"
 #!/bin/sh
 export XDG_RUNTIME_DIR="/run/user/\$(id -u)"
 if [ -S "\$XDG_RUNTIME_DIR/bus" ]; then
@@ -238,19 +218,20 @@ if [ -S "\$XDG_RUNTIME_DIR/bus" ]; then
 fi
 [ -f "\$HOME/.Xresources" ] && xrdb -merge "\$HOME/.Xresources"
 exec $WM_EXEC
-EOF
+XINIT
     chmod +x "$USER_HOME/.xinitrc"
 
-    chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config" "$USER_HOME/.gtkrc-2.0" "$USER_HOME/.profile" "$USER_HOME/.xinitrc"
+    chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config" "$USER_HOME/.gtkrc-2.0" "$USER_HOME/.xinitrc"
     fc-cache -f >/dev/null 2>&1 || true
 }
 
 setup_xorg() {
     step "Setting up Xorg & removing sshd"
-    command -v setup-xorg-base >/dev/null 2>&1 && setup-xorg-base || warn "setup-xorg-base not found"
+    command -v setup-xorg-base >/dev/null 2>&1 && setup-xorg-base >/dev/null || warn "setup-xorg-base not found"
     rc-service sshd stop >/dev/null 2>&1 || true
     rc-update del sshd boot default >/dev/null 2>&1 || true
-    apk del -q --no-cache openssh openssh-server 2>/dev/null || true
+    apk del -q openssh openssh-server 2>/dev/null || true
+    apk cache clean 2>/dev/null || rm -rf /var/cache/apk/*
 }
 
 wifi_up() {
@@ -266,7 +247,7 @@ migrate_wifi() {
     SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
 
     mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
-    cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
+    cat << 'NMCONF' > /etc/NetworkManager/conf.d/wifi.conf
 [main]
 dhcp=internal
 plugins=ifupdown,keyfile
@@ -283,11 +264,12 @@ wifi.powersave=2
 
 [connectivity]
 interval=0
-EOF
+NMCONF
 
     if [ -n "$SAVED_SSID" ]; then
-        SAFE_ID="$(printf '%s' "$SAVED_SSID" | tr -c 'A-Za-z0-9._-' '_')"
-        cat << EOF > "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
+        SAFE_ID="$(printf '%s' "$SAVED_SSID" | tr -cs 'A-Za-z0-9._-' '_')"
+        [ -n "$SAFE_ID" ] || SAFE_ID="wifi-default"
+        cat << NMCONN > "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
 [connection]
 id=${SAVED_SSID}
 type=wifi
@@ -306,7 +288,7 @@ method=auto
 
 [ipv6]
 method=auto
-EOF
+NMCONN
         chmod 0600 "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
         sub "Imported $SAVED_SSID"
     fi
@@ -340,4 +322,3 @@ main() {
 }
 
 main "$@"
-
