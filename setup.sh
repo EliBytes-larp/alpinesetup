@@ -23,7 +23,7 @@ detect_user() {
 }
 
 setup_privileges() {
-    step "Configuring repos, doas & all user groups"
+    step "Configuring repos, doas & user groups"
     sed -i 's|^#\(https\?://.*/main\)|\1|; s|^#\(https\?://.*/community\)|\1|' /etc/apk/repositories
     apk update -q && apk add -q doas
 
@@ -39,22 +39,22 @@ setup_privileges() {
 }
 
 debloat_system() {
-    step "Removing unused setup scripts, boot daemons & bloatware"
-    for svc in udisks2 polkit crond sshd chronyd klogd syslog acpid; do
+    step "Disabling unused startup daemons & removing man/docs & setup scripts"
+    for svc in crond sshd chronyd klogd syslog acpid; do
         rc-service "$svc" stop >/dev/null 2>&1 || true
         rc-update del "$svc" boot default sysinit >/dev/null 2>&1 || true
     done
 
     sed -i 's|^tty\([3-6]\):|#tty\1:|' /etc/inittab 2>/dev/null || true
 
+    DOC_PKGS="$(apk info 2>/dev/null | grep -E -- '-doc$|^docs$|^mandoc$|^man-pages$' || true)"
     apk del -q \
-        papirus-icon-theme \
-        udiskie udisks2 udisks2-openrc \
-        xterm xarchiver \
+        $DOC_PKGS \
+        papirus-icon-theme gsettings-desktop-schemas chrony openssh-server \
         linux-firmware-dell linux-firmware-hp linux-firmware-lenovo \
-        gvfs gvfs-fuse gvfs-mtp gvfs-gphoto2 gvfs-smb gvfs-archive \
-        chrony openssh-server \
         2>/dev/null || true
+
+    rm -rf /usr/share/man/* /usr/share/doc/* /usr/share/info/*
 
     rm -f \
         /usr/sbin/setup-alpine \
@@ -80,14 +80,44 @@ debloat_system() {
 }
 
 install_packages() {
-    step "Installing udev, firmware, iwd, filesystem & Adwaita"
+    step "Installing udev, matched hardware firmware, iwd, filesystem & Adwaita"
     setup-devd udev
+
+    HW_IDS="$(cat /sys/bus/pci/devices/*/vendor /sys/bus/usb/devices/*/idVendor 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
+    FW_PKGS=""
+
+    if printf "%s\n" "$HW_IDS" | grep -qE "0x8086|8086"; then
+        FW_PKGS="$FW_PKGS linux-firmware-i915 linux-firmware-intel"
+    else
+        apk del -q linux-firmware-i915 linux-firmware-intel 2>/dev/null || true
+    fi
+
+    if printf "%s\n" "$HW_IDS" | grep -qE "0x10ec|0bda"; then
+        FW_PKGS="$FW_PKGS linux-firmware-rtl_nic linux-firmware-rtw88 linux-firmware-rtl_bt"
+    else
+        apk del -q linux-firmware-rtl_nic linux-firmware-rtw88 linux-firmware-rtl_bt 2>/dev/null || true
+    fi
+
+    if printf "%s\n" "$HW_IDS" | grep -qE "0x14c3|0e8d|13d3"; then
+        FW_PKGS="$FW_PKGS linux-firmware-mediatek"
+    else
+        apk del -q linux-firmware-mediatek 2>/dev/null || true
+    fi
+
+    if printf "%s\n" "$HW_IDS" | grep -qE "0x1002"; then
+        FW_PKGS="$FW_PKGS linux-firmware-amdgpu linux-firmware-amd"
+    else
+        apk del -q linux-firmware-amdgpu linux-firmware-amd 2>/dev/null || true
+    fi
+
+    [ -n "$FW_PKGS" ] && sub "Matched firmware:$FW_PKGS"
+
     apk add -q \
-        linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
+        $FW_PKGS \
         wireless-regdb iwd openresolv iw dbus \
         exfatprogs ntfs-3g dosfstools \
         adwaita-icon-theme
-    rm -rf /var/cache/apk/* /tmp/*
+    rm -rf /usr/share/man/* /usr/share/doc/* /usr/share/info/* /var/cache/apk/* /tmp/*
 }
 
 configure_system() {
@@ -130,7 +160,10 @@ NameResolvingService=resolvconf
 EOF
 
     if [ -n "$SAVED_SSID" ] && [ -n "$SAVED_PSK" ]; then
-        printf "[Security]\nPassphrase=%s\n" "$SAVED_PSK" > "/var/lib/iwd/${SAVED_SSID}.psk"
+        cat << EOF > "/var/lib/iwd/${SAVED_SSID}.psk"
+[Security]
+Passphrase=${SAVED_PSK}
+EOF
         chmod 0600 "/var/lib/iwd/${SAVED_SSID}.psk"
         sub "Imported Wi-Fi credentials for $SAVED_SSID"
     fi
