@@ -38,20 +38,25 @@ setup_privileges() {
 }
 
 install_packages() {
-    step "Installing core system, firmware, iwd & filesystem tools"
+    step "Installing core system, firmware, iwd, PCManFM & GVfs/UDisks"
     setup-devd udev
     apk add -q \
         linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
         wireless-regdb iwd openresolv iw dbus \
-        exfatprogs ntfs-3g dosfstools \
+        pcmanfm gvfs gvfs-fuse gvfs-mtp gvfs-gphoto2 gvfs-smb gvfs-archive \
+        udisks2 polkit exfatprogs ntfs-3g dosfstools \
         adwaita-icon-theme gsettings-desktop-schemas
     rm -rf /var/cache/apk/*
 }
 
 configure_system() {
-    step "Configuring environment, helpers & dark theme"
+    step "Configuring environment, Polkit rules, helpers & dark theme"
     rc-update add dbus default >/dev/null 2>&1 || true
     rc-service dbus start >/dev/null 2>&1 || true
+
+    mkdir -p /etc/polkit-1/rules.d
+    printf 'polkit.addRule(function(a,s){if((s.isInGroup("wheel")||s.isInGroup("storage")||s.isInGroup("plugdev"))&&a.id.indexOf("org.freedesktop.udisks2.")===0)return polkit.Result.YES;});\n' > /etc/polkit-1/rules.d/50-udisks.rules
+    chmod 0644 /etc/polkit-1/rules.d/50-udisks.rules
 
     mkdir -p /mnt/usb "$USER_HOME/.local/share/Trash/files" "$USER_HOME/.local/share/Trash/info"
     chmod 0755 /mnt/usb

@@ -2,6 +2,10 @@
 
 [ -f ~/.Xresources ] && xrdb -merge ~/.Xresources
 
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-launch >/dev/null 2>&1; then
+    eval "$(dbus-launch --sh-syntax --exit-with-session)"
+fi
+
 pipewire &
 wireplumber &
 pipewire-pulse &
@@ -30,4 +34,5 @@ while true; do
     sleep 1
 done &
 
+xsetroot -solid "#1e1e2e" &
 exec lswm
