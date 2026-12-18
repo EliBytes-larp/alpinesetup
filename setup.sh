@@ -38,6 +38,47 @@ setup_privileges() {
     done
 }
 
+debloat_system() {
+    step "Removing unused setup scripts, boot daemons & bloatware"
+    for svc in udisks2 polkit crond sshd chronyd klogd syslog acpid; do
+        rc-service "$svc" stop >/dev/null 2>&1 || true
+        rc-update del "$svc" boot default sysinit >/dev/null 2>&1 || true
+    done
+
+    sed -i 's|^tty\([3-6]\):|#tty\1:|' /etc/inittab 2>/dev/null || true
+
+    apk del -q \
+        papirus-icon-theme \
+        udiskie udisks2 udisks2-openrc \
+        xterm xarchiver \
+        linux-firmware-dell linux-firmware-hp linux-firmware-lenovo \
+        gvfs gvfs-fuse gvfs-mtp gvfs-gphoto2 gvfs-smb gvfs-archive \
+        chrony openssh-server \
+        2>/dev/null || true
+
+    rm -f \
+        /usr/sbin/setup-alpine \
+        /usr/sbin/setup-apkcache \
+        /usr/sbin/setup-apkrepos \
+        /usr/sbin/setup-bootable \
+        /usr/sbin/setup-desktop \
+        /usr/sbin/setup-disk \
+        /usr/sbin/setup-dns \
+        /usr/sbin/setup-hostname \
+        /usr/sbin/setup-interfaces \
+        /usr/sbin/setup-keymap \
+        /usr/sbin/setup-lbu \
+        /usr/sbin/setup-mta \
+        /usr/sbin/setup-ntp \
+        /usr/sbin/setup-proxy \
+        /usr/sbin/setup-sshd \
+        /usr/sbin/setup-timezone \
+        /usr/sbin/setup-user \
+        /usr/sbin/setup-wayland-base \
+        /usr/sbin/setup-xen-dom0 \
+        /usr/sbin/setup-xorg-base
+}
+
 install_packages() {
     step "Installing udev, firmware, iwd, filesystem & Adwaita"
     setup-devd udev
@@ -46,7 +87,7 @@ install_packages() {
         wireless-regdb iwd openresolv iw dbus \
         exfatprogs ntfs-3g dosfstools \
         adwaita-icon-theme
-    rm -rf /var/cache/apk/*
+    rm -rf /var/cache/apk/* /tmp/*
 }
 
 configure_system() {
@@ -118,6 +159,7 @@ main() {
     detect_user
     sub "Target user: $USER_NAME ($USER_UID)"
     setup_privileges
+    debloat_system
     install_packages
     configure_system
     setup_iwd
