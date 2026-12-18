@@ -23,69 +23,60 @@ detect_user() {
 }
 
 setup_privileges() {
-    step "Configuring repos, groups & polkit"
+    step "Configuring repos & groups"
     sed -i 's|^#\(https\?://.*/main\)|\1|; s|^#\(https\?://.*/community\)|\1|' /etc/apk/repositories
     apk update -q
     apk add -q doas
-    apk del -q mkrundir 2>/dev/null || true
 
-    for grp in wheel input netdev plugdev storage optical disk cdrom usb users; do
+    for grp in wheel audio video input seat netdev plugdev storage optical disk cdrom usb users; do
         addgroup "$grp" 2>/dev/null || true
     done
 
     for u in $(awk -F: '$3 >= 1000 && $1 != "nobody" {print $1}' /etc/passwd); do
-        for g in $(awk -F: '$3 < 1000 && $1 !~ /^(wheel|audio|video|input|netdev|plugdev|storage|optical|render|kvm|dialout|lpadmin|lp|disk|cdrom|floppy|tape|usb|games|users)$/{print $1}' /etc/group); do
+        for g in $(awk -F: '$3 < 1000 && $1 !~ /^(wheel|audio|video|input|seat|netdev|plugdev|storage|optical|render|kvm|dialout|lpadmin|lp|disk|cdrom|floppy|tape|usb|games|users)$/{print $1}' /etc/group); do
             deluser "$u" "$g" 2>/dev/null || true
         done
-        for grp in wheel input netdev plugdev storage optical disk cdrom usb users; do
+        for grp in wheel audio video input seat netdev plugdev storage optical disk cdrom usb users; do
             addgroup "$u" "$grp" 2>/dev/null || true
         done
     done
 
-    mkdir -p /etc/polkit-1/rules.d
-    cat << 'EOF' > /etc/polkit-1/rules.d/00-admin.rules
-polkit.addRule(function(action, subject) {
-    if (subject.isInGroup("wheel")) return polkit.Result.YES;
-});
-EOF
-
-    cat << 'EOF' > /etc/polkit-1/rules.d/10-udisks2.rules
-polkit.addRule(function(action, subject) {
-    if ((action.id == "org.freedesktop.udisks2.filesystem-mount-system" ||
-         action.id == "org.freedesktop.udisks2.filesystem-mount" ||
-         action.id == "org.freedesktop.udisks2.eject-media") &&
-        subject.isInGroup("plugdev")) return polkit.Result.YES;
-});
-EOF
+    rm -rf /etc/polkit-1/rules.d/00-admin.rules /etc/polkit-1/rules.d/10-udisks2.rules 2>/dev/null || true
 }
 
 install_packages() {
-    step "Installing Wi-Fi, USB, storage & theme packages"
+    step "Installing iwd, firmware, storage & theme packages"
     setup-devd udev
     apk add -q \
         linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
-        wireless-regdb wpa_supplicant networkmanager networkmanager-wifi networkmanager-tui iw \
-        dbus dbus-x11 elogind polkit-elogind \
-        gvfs gvfs-fuse gvfs-mtp udisks2 fuse3 exfatprogs ntfs-3g dosfstools \
+        wireless-regdb iwd openresolv iw dbus \
+        fuse3 exfatprogs ntfs-3g dosfstools \
         papirus-icon-theme adwaita-icon-theme gsettings-desktop-schemas
     apk cache clean 2>/dev/null || rm -rf /var/cache/apk/*
 }
+
 configure_system() {
-    step "Enabling services & dark theme"
-    rc-update add cgroups boot >/dev/null 2>&1 || true
-    rc-update del cgroups default >/dev/null 2>&1 || true
-    rc-service cgroups start >/dev/null 2>&1 || true
-
-    for svc in dbus elogind; do
-        rc-update add "$svc" default >/dev/null 2>&1 || true
-        rc-service "$svc" start >/dev/null 2>&1 || true
+    step "Configuring services, runtime dir & dark theme"
+    for svc in elogind polkit; do
+        rc-service "$svc" stop >/dev/null 2>&1 || true
+        rc-update del "$svc" boot default >/dev/null 2>&1 || true
     done
+    apk del -q elogind polkit-elogind polkit dbus-x11 gvfs gvfs-fuse gvfs-mtp udisks2 2>/dev/null || true
 
-    cat << 'EOF' > /etc/profile.d/99-dark-theme.sh
+    rc-update add dbus default >/dev/null 2>&1 || true
+    rc-service dbus start >/dev/null 2>&1 || true
+
+    cat << 'EOF' > /etc/profile.d/99-env.sh
 export GTK_THEME="Adwaita:dark"
 export GTK2_RC_FILES="$HOME/.gtkrc-2.0"
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    export XDG_RUNTIME_DIR="/tmp/$(id -u)-runtime-dir"
+    mkdir -p "$XDG_RUNTIME_DIR"
+    chmod 0700 "$XDG_RUNTIME_DIR"
+fi
 EOF
-    chmod 0755 /etc/profile.d/99-dark-theme.sh
+    chmod 0755 /etc/profile.d/99-env.sh
+    rm -f /etc/profile.d/99-dark-theme.sh
 
     mkdir -p "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0"
     printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\n" > "$USER_HOME/.config/gtk-3.0/settings.ini"
@@ -95,69 +86,53 @@ EOF
 }
 
 migrate_wifi() {
-    step "Configuring NetworkManager"
+    step "Configuring iwd & removing NetworkManager/wpa_supplicant"
     SAVED_SSID="$(awk -F'"' '/^[[:space:]]*ssid=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
     SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
 
-    mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/system-connections
-    cat << 'EOF' > /etc/NetworkManager/conf.d/wifi.conf
-[main]
-dhcp=internal
-plugins=ifupdown,keyfile
-
-[ifupdown]
-managed=true
-
-[device]
-wifi.backend=wpa_supplicant
-wifi.scan-rand-mac-address=no
-
-[connection]
-wifi.powersave=2
-
-[connectivity]
-interval=0
-EOF
-
-    if [ -n "$SAVED_SSID" ]; then
-        SAFE_ID="$(printf '%s' "$SAVED_SSID" | tr -cs 'A-Za-z0-9._-' '_')"
-        [ -n "$SAFE_ID" ] || SAFE_ID="wifi-default"
-        cat << EOF > "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
-[connection]
-id=${SAVED_SSID}
-type=wifi
-autoconnect=true
-
-[wifi]
-mode=infrastructure
-ssid=${SAVED_SSID}
-
-[wifi-security]
-key-mgmt=wpa-psk
-psk=${SAVED_PSK}
-
-[ipv4]
-method=auto
-
-[ipv6]
-method=auto
-EOF
-        chmod 0600 "/etc/NetworkManager/system-connections/${SAFE_ID}.nmconnection"
-        sub "Imported $SAVED_SSID"
+    if [ -z "$SAVED_SSID" ] && ls /etc/NetworkManager/system-connections/*.nmconnection >/dev/null 2>&1; then
+        NM_FILE="$(ls /etc/NetworkManager/system-connections/*.nmconnection | head -n 1)"
+        SAVED_SSID="$(awk -F'=' '/^ssid=/{print $2; exit}' "$NM_FILE" 2>/dev/null || true)"
+        SAVED_PSK="$(awk -F'=' '/^psk=/{print $2; exit}' "$NM_FILE" 2>/dev/null || true)"
     fi
 
+    mkdir -p /etc/iwd /var/lib/iwd
+    chmod 0700 /var/lib/iwd
+
+    cat << 'EOF' > /etc/iwd/main.conf
+[General]
+EnableNetworkConfiguration=true
+
+[Network]
+NameResolvingService=resolvconf
+EOF
+
+    if [ -n "$SAVED_SSID" ] && [ -n "$SAVED_PSK" ]; then
+        cat << EOF > "/var/lib/iwd/${SAVED_SSID}.psk"
+[Security]
+Passphrase=${SAVED_PSK}
+EOF
+        chmod 0600 "/var/lib/iwd/${SAVED_SSID}.psk"
+        sub "Imported $SAVED_SSID into /var/lib/iwd"
+    fi
+
+    rc-service networkmanager stop >/dev/null 2>&1 || true
+    rc-update del networkmanager boot default >/dev/null 2>&1 || true
     rc-service wpa_supplicant stop >/dev/null 2>&1 || true
     rc-update del wpa_supplicant boot default >/dev/null 2>&1 || true
     rc-update del networking boot >/dev/null 2>&1 || true
-    rc-update add networkmanager default >/dev/null 2>&1
-    rc-service networkmanager restart >/dev/null 2>&1 || rc-service networkmanager start >/dev/null 2>&1 || true
+
+    apk del -q networkmanager networkmanager-wifi networkmanager-tui wpa_supplicant 2>/dev/null || true
+
+    rc-update add iwd boot >/dev/null 2>&1 || true
+    rc-service iwd restart >/dev/null 2>&1 || rc-service iwd start >/dev/null 2>&1 || true
     sleep 3
 
     for iface in $(iw dev 2>/dev/null | awk '$1 == "Interface" {print $2}'); do
         ip link set "$iface" up 2>/dev/null || true
         iw dev "$iface" set power_save off 2>/dev/null || true
+        [ -n "$SAVED_SSID" ] && iwctl station "$iface" connect "$SAVED_SSID" >/dev/null 2>&1 || true
     done
-    [ -n "$SAVED_SSID" ] && nmcli connection up "$SAVED_SSID" >/dev/null 2>&1 || true
 }
 
 main() {
@@ -172,7 +147,7 @@ main() {
     read -r ans || ans="n"
     case "$ans" in
         [yY]|[yY][eE][sS]) reboot ;;
-        *) sub "Run nmtui to manage Wi-Fi" ;;
+        *) sub "Run iwctl to manage Wi-Fi" ;;
     esac
 }
 
