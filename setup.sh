@@ -23,29 +23,24 @@ detect_user() {
 }
 
 setup_privileges() {
-    step "Configuring repos & groups"
+    step "Configuring repos, doas & user groups"
     sed -i 's|^#\(https\?://.*/main\)|\1|; s|^#\(https\?://.*/community\)|\1|' /etc/apk/repositories
     apk update -q
     apk add -q doas
+
+    [ -f /etc/doas.d/doas.conf ] || echo "permit persist :wheel" > /etc/doas.d/doas.conf
 
     for grp in wheel audio video input seat netdev plugdev storage optical disk cdrom usb users; do
         addgroup "$grp" 2>/dev/null || true
     done
 
-    for u in $(awk -F: '$3 >= 1000 && $1 != "nobody" {print $1}' /etc/passwd); do
-        for g in $(awk -F: '$3 < 1000 && $1 !~ /^(wheel|audio|video|input|seat|netdev|plugdev|storage|optical|render|kvm|dialout|lpadmin|lp|disk|cdrom|floppy|tape|usb|games|users)$/{print $1}' /etc/group); do
-            deluser "$u" "$g" 2>/dev/null || true
-        done
-        for grp in wheel audio video input seat netdev plugdev storage optical disk cdrom usb users; do
-            addgroup "$u" "$grp" 2>/dev/null || true
-        done
+    for grp in wheel audio video input seat netdev plugdev storage optical disk cdrom usb users; do
+        addgroup "$USER_NAME" "$grp" 2>/dev/null || true
     done
-
-    rm -rf /etc/polkit-1/rules.d/00-admin.rules /etc/polkit-1/rules.d/10-udisks2.rules 2>/dev/null || true
 }
 
 install_packages() {
-    step "Installing iwd, firmware, storage & theme packages"
+    step "Installing udev, firmware, iwd, filesystem & theme packages"
     setup-devd udev
     apk add -q \
         linux-firmware-other linux-firmware-rtl_nic linux-firmware-mediatek \
@@ -56,13 +51,7 @@ install_packages() {
 }
 
 configure_system() {
-    step "Configuring services, runtime dir & dark theme"
-    for svc in elogind polkit; do
-        rc-service "$svc" stop >/dev/null 2>&1 || true
-        rc-update del "$svc" boot default >/dev/null 2>&1 || true
-    done
-    apk del -q elogind polkit-elogind polkit dbus-x11 gvfs gvfs-fuse gvfs-mtp udisks2 2>/dev/null || true
-
+    step "Configuring environment, runtime dir & dark theme"
     rc-update add dbus default >/dev/null 2>&1 || true
     rc-service dbus start >/dev/null 2>&1 || true
 
@@ -76,7 +65,6 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
 fi
 EOF
     chmod 0755 /etc/profile.d/99-env.sh
-    rm -f /etc/profile.d/99-dark-theme.sh
 
     mkdir -p "$USER_HOME/.config/gtk-3.0" "$USER_HOME/.config/gtk-4.0"
     printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Papirus-Dark\ngtk-application-prefer-dark-theme=1\n" > "$USER_HOME/.config/gtk-3.0/settings.ini"
@@ -85,16 +73,10 @@ EOF
     chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config" "$USER_HOME/.gtkrc-2.0"
 }
 
-migrate_wifi() {
-    step "Configuring iwd & removing NetworkManager/wpa_supplicant"
+setup_iwd() {
+    step "Configuring iwd & eliminating udhcpc boot delay"
     SAVED_SSID="$(awk -F'"' '/^[[:space:]]*ssid=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
     SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
-
-    if [ -z "$SAVED_SSID" ] && ls /etc/NetworkManager/system-connections/*.nmconnection >/dev/null 2>&1; then
-        NM_FILE="$(ls /etc/NetworkManager/system-connections/*.nmconnection | head -n 1)"
-        SAVED_SSID="$(awk -F'=' '/^ssid=/{print $2; exit}' "$NM_FILE" 2>/dev/null || true)"
-        SAVED_PSK="$(awk -F'=' '/^psk=/{print $2; exit}' "$NM_FILE" 2>/dev/null || true)"
-    fi
 
     mkdir -p /etc/iwd /var/lib/iwd
     chmod 0700 /var/lib/iwd
@@ -113,20 +95,26 @@ EOF
 Passphrase=${SAVED_PSK}
 EOF
         chmod 0600 "/var/lib/iwd/${SAVED_SSID}.psk"
-        sub "Imported $SAVED_SSID into /var/lib/iwd"
+        sub "Imported Wi-Fi credentials for $SAVED_SSID"
     fi
 
-    rc-service networkmanager stop >/dev/null 2>&1 || true
-    rc-update del networkmanager boot default >/dev/null 2>&1 || true
+    # Stop wpa_supplicant & udhcpc from blocking boot
     rc-service wpa_supplicant stop >/dev/null 2>&1 || true
     rc-update del wpa_supplicant boot default >/dev/null 2>&1 || true
-    rc-update del networking boot >/dev/null 2>&1 || true
+    rc-service networking stop >/dev/null 2>&1 || true
+    rc-update del networking boot default >/dev/null 2>&1 || true
+    killall udhcpc 2>/dev/null || true
+    apk del -q wpa_supplicant 2>/dev/null || true
 
-    apk del -q networkmanager networkmanager-wifi networkmanager-tui wpa_supplicant 2>/dev/null || true
+    # Keep only loopback in /etc/network/interfaces so udhcpc never triggers
+    cat << 'EOF' > /etc/network/interfaces
+auto lo
+iface lo inet loopback
+EOF
 
-    rc-update add iwd boot >/dev/null 2>&1 || true
-    rc-service iwd restart >/dev/null 2>&1 || rc-service iwd start >/dev/null 2>&1 || true
-    sleep 3
+    rc-update add iwd default >/dev/null 2>&1 || true
+    rc-service iwd start >/dev/null 2>&1 || true
+    sleep 2
 
     for iface in $(iw dev 2>/dev/null | awk '$1 == "Interface" {print $2}'); do
         ip link set "$iface" up 2>/dev/null || true
@@ -137,17 +125,17 @@ EOF
 
 main() {
     detect_user
-    sub "User: $USER_NAME ($USER_UID)"
+    sub "Target user: $USER_NAME ($USER_UID)"
     setup_privileges
     install_packages
     configure_system
-    migrate_wifi
-    ok "Setup complete"
+    setup_iwd
+    ok "Fresh setup complete"
     printf "   Reboot now? [y/N] "
     read -r ans || ans="n"
     case "$ans" in
         [yY]|[yY][eE][sS]) reboot ;;
-        *) sub "Run iwctl to manage Wi-Fi" ;;
+        *) sub "Use 'iwctl' to scan/connect to Wi-Fi" ;;
     esac
 }
 
