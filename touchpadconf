@@ -1,0 +1,20 @@
+Section "InputClass" ## put this in /etc/X11/xorg.conf.d/40-libinput.conf.
+    Identifier "libinput touchpad catchall"
+    MatchIsTouchpad "on"
+    MatchDevicePath "/dev/input/event*"
+    Driver "libinput"
+
+    # Tap to click & tap-and-drag
+    Option "Tapping" "on"
+    Option "TappingDrag" "on"
+
+    # 2-finger vertical & horizontal (side) scrolling
+    Option "ScrollMethod" "twofinger"
+    Option "HorizontalScrolling" "on"
+
+    # Natural scrolling (set to "off" for traditional scrolling)
+    Option "NaturalScrolling" "on"
+
+    # Disable touchpad while typing to prevent accidental cursor jumps
+    Option "DisableWhileTyping" "on"
+EndSection
