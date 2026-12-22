@@ -44,6 +44,3 @@ alias xcfg='hx ~/.Xresources && xrdb ~/.Xresources'
 alias shcfg='hx ~/.ashrc && . ~/.ashrc'
 
 mkcd() { mkdir -p "$1" && cd "$1"; }
-
-# opencode
-export PATH=/home/eli/.opencode/bin:$PATH
