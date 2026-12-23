@@ -39,7 +39,7 @@ setup_privileges() {
 }
 
 install_packages() {
-    step "Switching to udev & matching hardware firmware"
+    step "Switching to udev, matching firmware & ensuring C build tools"
     setup-devd udev
 
     HW_IDS="$(cat /sys/bus/pci/devices/*/vendor /sys/bus/usb/devices/*/idVendor 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
@@ -62,6 +62,7 @@ install_packages() {
 
     apk add -q \
         $FW_PKGS \
+        build-base linux-headers \
         wireless-regdb iwd openresolv iw dbus \
         exfatprogs ntfs-3g dosfstools \
         adwaita-icon-theme
@@ -101,7 +102,6 @@ debloat_system() {
         /usr/share/gtk-doc/* \
         /usr/share/locale/* \
         /usr/share/i18n/* \
-        /usr/include/* \
         /var/cache/apk/* \
         /var/log/* \
         /tmp/*
