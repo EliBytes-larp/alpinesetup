@@ -38,49 +38,8 @@ setup_privileges() {
     done
 }
 
-debloat_system() {
-    step "Disabling unused startup daemons & removing man/docs & setup scripts"
-    for svc in crond sshd chronyd klogd syslog acpid; do
-        rc-service "$svc" stop >/dev/null 2>&1 || true
-        rc-update del "$svc" boot default sysinit >/dev/null 2>&1 || true
-    done
-
-    sed -i 's|^tty\([3-6]\):|#tty\1:|' /etc/inittab 2>/dev/null || true
-
-    DOC_PKGS="$(apk info 2>/dev/null | grep -E -- '-doc$|^docs$|^mandoc$|^man-pages$' || true)"
-    apk del -q \
-        $DOC_PKGS \
-        papirus-icon-theme gsettings-desktop-schemas chrony openssh-server \
-        linux-firmware-dell linux-firmware-hp linux-firmware-lenovo \
-        2>/dev/null || true
-
-    rm -rf /usr/share/man/* /usr/share/doc/* /usr/share/info/*
-
-    rm -f \
-        /usr/sbin/setup-alpine \
-        /usr/sbin/setup-apkcache \
-        /usr/sbin/setup-apkrepos \
-        /usr/sbin/setup-bootable \
-        /usr/sbin/setup-desktop \
-        /usr/sbin/setup-disk \
-        /usr/sbin/setup-dns \
-        /usr/sbin/setup-hostname \
-        /usr/sbin/setup-interfaces \
-        /usr/sbin/setup-keymap \
-        /usr/sbin/setup-lbu \
-        /usr/sbin/setup-mta \
-        /usr/sbin/setup-ntp \
-        /usr/sbin/setup-proxy \
-        /usr/sbin/setup-sshd \
-        /usr/sbin/setup-timezone \
-        /usr/sbin/setup-user \
-        /usr/sbin/setup-wayland-base \
-        /usr/sbin/setup-xen-dom0 \
-        /usr/sbin/setup-xorg-base
-}
-
 install_packages() {
-    step "Installing udev, matched hardware firmware, iwd, filesystem & Adwaita"
+    step "Switching to udev & matching hardware firmware"
     setup-devd udev
 
     HW_IDS="$(cat /sys/bus/pci/devices/*/vendor /sys/bus/usb/devices/*/idVendor 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
@@ -88,26 +47,15 @@ install_packages() {
 
     if printf "%s\n" "$HW_IDS" | grep -qE "0x8086|8086"; then
         FW_PKGS="$FW_PKGS linux-firmware-i915 linux-firmware-intel"
-    else
-        apk del -q linux-firmware-i915 linux-firmware-intel 2>/dev/null || true
     fi
-
     if printf "%s\n" "$HW_IDS" | grep -qE "0x10ec|0bda"; then
         FW_PKGS="$FW_PKGS linux-firmware-rtl_nic linux-firmware-rtw88 linux-firmware-rtl_bt"
-    else
-        apk del -q linux-firmware-rtl_nic linux-firmware-rtw88 linux-firmware-rtl_bt 2>/dev/null || true
     fi
-
     if printf "%s\n" "$HW_IDS" | grep -qE "0x14c3|0e8d|13d3"; then
         FW_PKGS="$FW_PKGS linux-firmware-mediatek"
-    else
-        apk del -q linux-firmware-mediatek 2>/dev/null || true
     fi
-
     if printf "%s\n" "$HW_IDS" | grep -qE "0x1002"; then
         FW_PKGS="$FW_PKGS linux-firmware-amdgpu linux-firmware-amd"
-    else
-        apk del -q linux-firmware-amdgpu linux-firmware-amd 2>/dev/null || true
     fi
 
     [ -n "$FW_PKGS" ] && sub "Matched firmware:$FW_PKGS"
@@ -117,7 +65,68 @@ install_packages() {
         wireless-regdb iwd openresolv iw dbus \
         exfatprogs ntfs-3g dosfstools \
         adwaita-icon-theme
-    rm -rf /usr/share/man/* /usr/share/doc/* /usr/share/info/* /var/cache/apk/* /tmp/*
+}
+
+debloat_system() {
+    step "Debloating daemons, packages, firmware & dead files"
+
+    for svc in crond sshd chronyd klogd syslog acpid hwdrivers networking wpa_supplicant seedrng swap; do
+        rc-service "$svc" stop >/dev/null 2>&1 || true
+        rc-update del "$svc" boot default sysinit shutdown >/dev/null 2>&1 || true
+    done
+
+    sed -i 's|^tty\([3-6]\):|#tty\1:|' /etc/inittab 2>/dev/null || true
+
+    ALL_FW="$(apk info 2>/dev/null | grep -E '^linux-firmware-' || true)"
+    for pkg in $ALL_FW; do
+        case " $FW_PKGS " in
+            *" $pkg "*) ;;
+            *) apk del -q "$pkg" 2>/dev/null || true ;;
+        esac
+    done
+
+    DOC_PKGS="$(apk info 2>/dev/null | grep -E -- '-doc$|^docs$|^mandoc$|^man-pages$' || true)"
+    apk del -q --purge \
+        $DOC_PKGS \
+        alpine-conf vim vim-common neovim nano \
+        openssh openssh-server openssh-client openssh-sftp-server openssh-keygen \
+        chrony sudo wpa_supplicant \
+        papirus-icon-theme gsettings-desktop-schemas \
+        2>/dev/null || true
+
+    rm -rf \
+        /usr/share/man/* \
+        /usr/share/doc/* \
+        /usr/share/info/* \
+        /usr/share/gtk-doc/* \
+        /usr/share/locale/* \
+        /usr/share/i18n/* \
+        /usr/include/* \
+        /var/cache/apk/* \
+        /var/log/* \
+        /tmp/*
+
+    KVER="$(uname -r)"
+    if [ -d "/lib/modules/$KVER/kernel" ]; then
+        rm -rf \
+            "/lib/modules/$KVER/kernel/drivers/infiniband" \
+            "/lib/modules/$KVER/kernel/drivers/isdn" \
+            "/lib/modules/$KVER/kernel/drivers/media" \
+            "/lib/modules/$KVER/kernel/net/hamradio" \
+            "/lib/modules/$KVER/kernel/net/ceph" \
+            "/lib/modules/$KVER/kernel/fs/ceph" \
+            "/lib/modules/$KVER/kernel/fs/cifs" \
+            "/lib/modules/$KVER/kernel/fs/nfs" \
+            "/lib/modules/$KVER/kernel/fs/nfsd" \
+            "/lib/modules/$KVER/kernel/fs/ocfs2" \
+            "/lib/modules/$KVER/kernel/fs/xfs" \
+            "/lib/modules/$KVER/kernel/fs/btrfs" \
+            2>/dev/null || true
+        depmod "$KVER" 2>/dev/null || true
+    fi
+
+    mkdir -p /etc/apk
+    grep -q '!-doc' /etc/apk/world 2>/dev/null || echo '!-doc' >> /etc/apk/world || true
 }
 
 configure_system() {
@@ -140,6 +149,7 @@ EOF
     printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Adwaita\ngtk-application-prefer-dark-theme=1\n" > "$USER_HOME/.config/gtk-3.0/settings.ini"
     printf "[Settings]\ngtk-theme-name=Adwaita-dark\ngtk-icon-theme-name=Adwaita\ngtk-application-prefer-dark-theme=1\n\n[AdwStyleManager]\ncolor-scheme=ADW_COLOR_SCHEME_PREFER_DARK\n" > "$USER_HOME/.config/gtk-4.0/settings.ini"
     printf 'gtk-theme-name="Adwaita-dark"\ngtk-icon-theme-name="Adwaita"\n' > "$USER_HOME/.gtkrc-2.0"
+
     chown -R "$USER_UID:$USER_GID" "$USER_HOME/.config" "$USER_HOME/.gtkrc-2.0"
 }
 
@@ -149,7 +159,7 @@ setup_iwd() {
     SAVED_PSK="$(awk -F'"' '/^[[:space:]]*psk=/{print $2; exit}' /etc/wpa_supplicant/wpa_supplicant.conf 2>/dev/null || true)"
 
     mkdir -p /etc/iwd /var/lib/iwd
-    chmod 0700 /var/lib/iwd
+    chmod 0700 /etc/iwd /var/lib/iwd
 
     cat << 'EOF' > /etc/iwd/main.conf
 [General]
@@ -168,13 +178,7 @@ EOF
         sub "Imported Wi-Fi credentials for $SAVED_SSID"
     fi
 
-    for svc in wpa_supplicant networking; do
-        rc-service "$svc" stop >/dev/null 2>&1 || true
-        rc-update del "$svc" boot default >/dev/null 2>&1 || true
-    done
     killall udhcpc 2>/dev/null || true
-    apk del -q wpa_supplicant 2>/dev/null || true
-
     printf "auto lo\niface lo inet loopback\n" > /etc/network/interfaces
 
     rc-update add iwd default >/dev/null 2>&1 || true
@@ -192,11 +196,11 @@ main() {
     detect_user
     sub "Target user: $USER_NAME ($USER_UID)"
     setup_privileges
-    debloat_system
     install_packages
+    debloat_system
     configure_system
     setup_iwd
-    ok "Fresh setup complete"
+    ok "Fresh debloated setup complete"
     printf "   Reboot now? [y/N] "
     read -r ans || ans="n"
     case "$ans" in
