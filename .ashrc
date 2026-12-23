@@ -7,17 +7,25 @@ export PATH="$HOME/.local/bin:$PATH"
 export HISTFILE="$HOME/.ash_history"
 export HISTSIZE=5000
 
+# pfetch (Cat at Play Theme)
+export PF_INFO="title os kernel uptime pkgs memory palette"
+export PF_COL1=3
+export PF_COL2=7
+export PF_COL3=1
+export PF_SEP=" ~"
+export PF_SOURCE="$HOME/.config/pfetch-cat"
+
 case "$TERM" in
     xterm*|rxvt*|alacritty|foot|tmux*) _t='\[\e]0;\w\a\]' ;;
     *) _t='' ;;
 esac
 
 _set_prompt() {
-    [ "$(id -u)" -eq 0 ] && _c='31' || _c='36'
+    [ "$(id -u)" -eq 0 ] && { _c='31'; _s='#'; } || { _c='33'; _s='$'; }
     if [ "$PWD" = "$HOME" ]; then
-        PS1="${_t}\[\e[1;${_c}m\]➜\[\e[0m\] "
+        PS1="${_t}\[\e[0;35m\]~\[\e[1;${_c}m\]${_s}\[\e[0m\] "
     else
-        PS1="${_t}\[\e[1;34m\][${PWD##*/}] \[\e[1;${_c}m\]➜\[\e[0m\] "
+        PS1="${_t}\[\e[0;35m\][\[\e[1;33m\]${PWD##*/}\[\e[0;35m\]] ~\[\e[1;${_c}m\]${_s}\[\e[0m\] "
     fi
 }
 

@@ -1,30 +1,34 @@
-Xft.dpi: 96
-Xft.antialias: true
-Xft.hinting: true
-Xft.hintstyle: hintslight
-Xft.rgba: rgb
-Xft.lcdfilter: lcddefault
+! Global Font Rendering
+Xft.dpi:                        96
+Xft.antialias:                  true
+Xft.hinting:                    true
+Xft.hintstyle:                  hintslight
+Xft.rgba:                       rgb
+Xft.lcdfilter:                  lcddefault
 
-XTerm.termName: xterm-256color
-XTerm.vt100.locale: true
-XTerm.vt100.faceName: DejaVu Sans Mono
-XTerm.vt100.faceSize: 12
-XTerm.vt100.boldMode: false
-XTerm.vt100.saveLines: 10000
-XTerm.vt100.scrollBar: false
-XTerm.vt100.scrollTtyOutput: false
-XTerm.vt100.scrollKey: true
-XTerm.vt100.bellIsUrgent: true
-XTerm.vt100.metaSendsEscape: true
-XTerm.vt100.altSendsEscape: true
-XTerm.vt100.selectToClipboard: true
+! XTerm Behavior & JetBrains Font
+XTerm.termName:                 xterm-256color
+XTerm.vt100.locale:             true
+XTerm.vt100.renderFont:         true
+XTerm.vt100.faceName:           JetBrainsMono Nerd Font Mono
+XTerm.vt100.faceSize:           13
+XTerm.vt100.boldMode:           false
+XTerm.vt100.saveLines:          10000
+XTerm.vt100.scrollBar:          false
+XTerm.vt100.scrollTtyOutput:    false
+XTerm.vt100.scrollKey:          true
+XTerm.vt100.bellIsUrgent:       true
+XTerm.vt100.metaSendsEscape:    true
+XTerm.vt100.altSendsEscape:     true
+XTerm.vt100.selectToClipboard:  true
 XTerm.vt100.disallowedWindowOps: 20,21,SetXProp
-XTerm.vt100.internalBorder: 2
-XTerm.borderWidth: 0
-XTerm.vt100.cursorBlink: false
-XTerm.vt100.cursorUnderLine: true
+XTerm.vt100.internalBorder:     0
+XTerm.borderWidth:              0
+XTerm.vt100.cursorBlink:        false
+XTerm.vt100.cursorUnderLine:    true
 XTerm.vt100.highlightColorMode: true
 
+! Keybindings
 XTerm.vt100.translations: #override \n\
     Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
     Ctrl Shift <Key>V: insert-selection(CLIPBOARD) \n\
@@ -32,27 +36,29 @@ XTerm.vt100.translations: #override \n\
     Ctrl <Key>minus: smaller-vt-font() \n\
     Ctrl <Key>0: set-vt-font(d)
 
-XTerm*background: #2e3440
-XTerm*foreground: #d8dee9
-XTerm*cursorColor: #d8dee9
-XTerm*pointerColor: #d8dee9
-XTerm*pointerColorBackground: #2e3440
-XTerm*highlightColor: #1d212a
-XTerm*highlightTextColor: #eceff4
+! Cat at Play (Henriëtte Ronner-Knip) Colors
+XTerm*background:               #211b15
+XTerm*foreground:               #e6decb
+XTerm*cursorColor:              #d4a259
+XTerm*pointerColor:             #d4a259
+XTerm*pointerColorBackground:   #211b15
+XTerm*highlightColor:           #d4a259
+XTerm*highlightTextColor:       #211b15
 
-XTerm*color0:  #3b4252
-XTerm*color1:  #bf616a
-XTerm*color2:  #a3be8c
-XTerm*color3:  #ebcb8b
-XTerm*color4:  #81a1c1
-XTerm*color5:  #b48ead
-XTerm*color6:  #88c0d0
-XTerm*color7:  #e5e9f0
-XTerm*color8:  #4c566a
-XTerm*color9:  #bf616a
-XTerm*color10: #a3be8c
-XTerm*color11: #ebcb8b
-XTerm*color12: #81a1c1
-XTerm*color13: #b48ead
-XTerm*color14: #8fbcbb
-XTerm*color15: #eceff4
+! Palette
+XTerm*color0:                   #362d24
+XTerm*color8:                   #5c4f41
+XTerm*color1:                   #b85c48
+XTerm*color9:                   #d1705a
+XTerm*color2:                   #7d8c69
+XTerm*color10:                  #96a680
+XTerm*color3:                   #d4a259
+XTerm*color11:                  #e5b873
+XTerm*color4:                   #6e828a
+XTerm*color12:                  #879da6
+XTerm*color5:                   #b88b84
+XTerm*color13:                  #cfa39c
+XTerm*color6:                   #738c82
+XTerm*color14:                  #8ca69b
+XTerm*color7:                   #cfc5b0
+XTerm*color15:                  #f2ece1
