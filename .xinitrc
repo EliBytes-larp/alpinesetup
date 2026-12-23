@@ -1,8 +1,9 @@
 #!/bin/sh
 
-rm -f /tmp/gamemode
+pipewire &
+pipewire-pulse &
+wireplumber &
 
-[ -f ~/.Xresources ] && xrdb ~/.Xresources
-
-xwallpaper --zoom ~/slatewm/slate.jpg
+[ -f ~/.Xresources ] && xrdb ~/.Xresources &
+xwallpaper --zoom ~/slatewm/slate.jpg &
 exec slatewm
