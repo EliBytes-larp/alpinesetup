@@ -11,7 +11,7 @@ XTerm.termName:                 xterm-256color
 XTerm.vt100.locale:             true
 XTerm.vt100.renderFont:         true
 XTerm.vt100.faceName:           monospace:bold
-XTerm.vt100.faceSize:           13
+XTerm.vt100.faceSize:           11
 XTerm.vt100.boldMode:           false
 XTerm.vt100.saveLines:          10000
 XTerm.vt100.scrollBar:          false
