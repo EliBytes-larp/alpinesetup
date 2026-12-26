@@ -3,31 +3,25 @@
 
 #include <X11/keysym.h>
 
-/* appearance */
 static const int borderpx           = 1;
 static const int movestep           = 35;
-static const unsigned long col_norm = 0x362d24;
-static const unsigned long col_sel  = 0xd4a259;
+static const unsigned long col_norm = 0x1e2531;
+static const unsigned long col_sel  = 0xd8c690;
 
-/* layout */
 static const int nworkspaces  = 5;
 static const float mfact      = 0.55f;
 static const float mfactstep  = 0.05f;
 static const float cfactstep  = 0.25f;
 static const float floatratio = 0.66f;
 
-/* commands */
 static const char termcmd[] = "xterm";
-static const char menucmd[] = "dmenu_run -nb '#211b15' -nf '#e6decb' -sb '#d4a259' -sf '#211b15' -fn 'JetBrainsMono Nerd Font Mono-9' -b -p 'Search:'";
+static const char menucmd[] = "dmenu_run -nb '#12161f' -nf '#cfd2cc' -sb '#d8c690' -sf '#12161f' -fn 'monospace:bold:size=9' -b -p 'Search:'";
 
-
-/* modifier & mouse */
 #define MOD Mod4Mask
 #define MOUSE_MOD MOD
 static const unsigned int move_button   = 1;
 static const unsigned int resize_button = 3;
 
-/* key bindings */
 static const Key keys[] = {
 	{ MOD,                      XK_Return, spawncmd,        {.v = termcmd} },
 	{ MOD,                      XK_s,      spawncmd,        {.v = menucmd} },
@@ -52,7 +46,6 @@ static const Key keys[] = {
 	{ MOD|ShiftMask,            XK_q,      killclient,      {0} },
 	{ MOD|ShiftMask,            XK_e,      quitwm,          {0} },
 
-	/* workspaces */
 	{ MOD,                      XK_1,      view,            {.i = 0} },
 	{ MOD,                      XK_2,      view,            {.i = 1} },
 	{ MOD,                      XK_3,      view,            {.i = 2} },

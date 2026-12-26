@@ -6,11 +6,11 @@ Xft.hintstyle:                  hintslight
 Xft.rgba:                       rgb
 Xft.lcdfilter:                  lcddefault
 
-! XTerm Behavior & JetBrains Font
+! XTerm Behavior & Default Monospace Bold Font
 XTerm.termName:                 xterm-256color
 XTerm.vt100.locale:             true
 XTerm.vt100.renderFont:         true
-XTerm.vt100.faceName:           JetBrainsMono Nerd Font Mono
+XTerm.vt100.faceName:           monospace:bold
 XTerm.vt100.faceSize:           13
 XTerm.vt100.boldMode:           false
 XTerm.vt100.saveLines:          10000
@@ -36,29 +36,29 @@ XTerm.vt100.translations: #override \n\
     Ctrl <Key>minus: smaller-vt-font() \n\
     Ctrl <Key>0: set-vt-font(d)
 
-! Cat at Play (Henriëtte Ronner-Knip) Colors
-XTerm*background:               #211b15
-XTerm*foreground:               #e6decb
-XTerm*cursorColor:              #d4a259
-XTerm*pointerColor:             #d4a259
-XTerm*pointerColorBackground:   #211b15
-XTerm*highlightColor:           #d4a259
-XTerm*highlightTextColor:       #211b15
+! Ivan Aivazovsky Maritime Colors
+XTerm*background:               #12161f
+XTerm*foreground:               #cfd2cc
+XTerm*cursorColor:              #d8c690
+XTerm*pointerColor:             #d8c690
+XTerm*pointerColorBackground:   #12161f
+XTerm*highlightColor:           #d8c690
+XTerm*highlightTextColor:       #12161f
 
 ! Palette
-XTerm*color0:                   #362d24
-XTerm*color8:                   #5c4f41
-XTerm*color1:                   #b85c48
-XTerm*color9:                   #d1705a
-XTerm*color2:                   #7d8c69
-XTerm*color10:                  #96a680
-XTerm*color3:                   #d4a259
-XTerm*color11:                  #e5b873
-XTerm*color4:                   #6e828a
-XTerm*color12:                  #879da6
-XTerm*color5:                   #b88b84
-XTerm*color13:                  #cfa39c
-XTerm*color6:                   #738c82
-XTerm*color14:                  #8ca69b
-XTerm*color7:                   #cfc5b0
-XTerm*color15:                  #f2ece1
+XTerm*color0:                   #1e2531
+XTerm*color8:                   #445063
+XTerm*color1:                   #b8685c
+XTerm*color9:                   #d17d71
+XTerm*color2:                   #6f8a82
+XTerm*color10:                  #87a39b
+XTerm*color3:                   #d8c690
+XTerm*color11:                  #e8d8a7
+XTerm*color4:                   #68829e
+XTerm*color12:                  #819cb8
+XTerm*color5:                   #8c7a96
+XTerm*color13:                  #a592b0
+XTerm*color6:                   #689199
+XTerm*color14:                  #81abb3
+XTerm*color7:                   #aeb4b0
+XTerm*color15:                  #e6e9e4
