@@ -1,9 +1,12 @@
 #!/bin/sh
 
+[ -z "$DBUS_SESSION_BUS_ADDRESS" ] && eval "$(dbus-launch --sh-syntax --exit-with-session)"
+
+[ -f ~/.Xresources ] && xrdb ~/.Xresources
+
 pipewire &
 pipewire-pulse &
-wireplumber &
+(sleep 0.5 && wireplumber) &
 
-[ -f ~/.Xresources ] && xrdb ~/.Xresources &
 xbg ~/slatewm/slate.jpg &
 exec slatewm
