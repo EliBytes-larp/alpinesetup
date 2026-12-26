@@ -54,6 +54,9 @@ install_packages() {
         $FW_PKGS \
         build-base linux-headers \
         wireless-regdb iwd openresolv iw dbus
+
+    # Ensure core compiler static archives (libgcc.a, musl stubs) are intact
+    apk fix -q --reinstall gcc musl-dev 2>/dev/null || true
 }
 
 debloat_system() {
@@ -115,7 +118,8 @@ debloat_system() {
         /var/mail/* \
         /tmp/*
 
-    find /usr/lib -type f \( -name '*.a' -o -name '*.la' \) -delete 2>/dev/null || true
+    # Remove only .la libtool files; preserve .a archives required by gcc & musl-dev
+    find /usr/lib -type f -name '*.la' -delete 2>/dev/null || true
 
     find /usr/src -maxdepth 2 -type d -name "arch" -exec sh -c '
         for d in "$1"/*; do
