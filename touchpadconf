@@ -1,4 +1,5 @@
-Section "InputClass" ## put this in /etc/X11/xorg.conf.d/40-libinput.conf.
+# Save as /etc/X11/xorg.conf.d/40-libinput.conf
+Section "InputClass"
     Identifier "libinput touchpad catchall"
     MatchIsTouchpad "on"
     MatchDevicePath "/dev/input/event*"
