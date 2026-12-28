@@ -1,54 +1,13 @@
-case $- in *i*) ;; *) return ;; esac
-
 export EDITOR="hx"
-export VISUAL="hx"
-export PAGER="less -R"
-export PATH="$HOME/.local/bin:$PATH"
 export HISTFILE="$HOME/.ash_history"
 export HISTSIZE=5000
 
-# pfetch (Ivan Aivazovsky Maritime Theme)
-export PF_INFO="title os kernel uptime pkgs memory palette"
-export PF_COL1=3
-export PF_COL2=7
-export PF_COL3=4
-export PF_SEP=" ~"
-export PF_SOURCE="$HOME/.config/pfetch-aivazovsky"
+PS1='\[\e[0;34m\][\[\e[1;33m\]\w\[\e[0;34m\]] \[\e[1;33m\]\$\[\e[0m\] '
 
-case "$TERM" in
-    xterm*|rxvt*|alacritty|foot|tmux*) _t='\[\e]0;\w\a\]' ;;
-    *) _t='' ;;
-esac
-
-_set_prompt() {
-    [ "$(id -u)" -eq 0 ] && { _c='31'; _s='#'; } || { _c='33'; _s='$'; }
-    if [ "$PWD" = "$HOME" ]; then
-        PS1="${_t}\[\e[0;34m\]~\[\e[1;${_c}m\]${_s}\[\e[0m\] "
-    else
-        PS1="${_t}\[\e[0;34m\][\[\e[1;33m\]${PWD##*/}\[\e[0;34m\]] ~\[\e[1;${_c}m\]${_s}\[\e[0m\] "
-    fi
-}
-
-cd() { command cd "$@" && _set_prompt; }
-_set_prompt
-
+alias ll='ls -lhA'
 alias ..='cd ..'
-alias ...='cd ../..'
-alias ls='ls --color=auto -h'
-alias ll='ls --color=auto -lhA'
-alias cp='cp -iv'
-alias mv='mv -iv'
-alias rm='rm -iv'
-alias mkdir='mkdir -pv'
-alias grep='grep --color=auto'
-
 alias apki='doas apk add'
-alias apkr='doas apk del'
 alias apku='doas apk update && doas apk upgrade'
-alias apks='apk search -v'
-
-alias xreload='xrdb ~/.Xresources'
-alias xcfg='hx ~/.Xresources && xrdb ~/.Xresources'
+alias xreload='xrdb -load ~/.Xresources'
+alias xcfg='hx ~/.Xresources && xrdb -load ~/.Xresources'
 alias shcfg='hx ~/.ashrc && . ~/.ashrc'
-
-mkcd() { mkdir -p "$1" && cd "$1"; }
