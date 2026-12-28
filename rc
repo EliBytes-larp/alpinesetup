@@ -1,0 +1,8 @@
+colorscheme catppuccin-pink
+set mpris=false
+set mouse=true
+set repeat=true
+set show_remaining_time=true
+set format_current= %a - %t%= %l (%y) 
+set format_playlist= %-25%a %t%= %d 
+add ~/Music
