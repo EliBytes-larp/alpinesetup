@@ -1,4 +1,3 @@
-! Global Font Rendering
 Xft.dpi:                        96
 Xft.antialias:                  true
 Xft.hinting:                    true
@@ -6,59 +5,63 @@ Xft.hintstyle:                  hintslight
 Xft.rgba:                       rgb
 Xft.lcdfilter:                  lcddefault
 
-! XTerm Behavior & Default Monospace Bold Font
-XTerm.termName:                 xterm-256color
-XTerm.vt100.locale:             true
-XTerm.vt100.renderFont:         true
-XTerm.vt100.faceName:           monospace:bold
-XTerm.vt100.faceSize:           11
-XTerm.vt100.boldMode:           false
-XTerm.vt100.saveLines:          10000
-XTerm.vt100.scrollBar:          false
-XTerm.vt100.scrollTtyOutput:    false
-XTerm.vt100.scrollKey:          true
-XTerm.vt100.bellIsUrgent:       true
-XTerm.vt100.metaSendsEscape:    true
-XTerm.vt100.altSendsEscape:     true
-XTerm.vt100.selectToClipboard:  true
-XTerm.vt100.disallowedWindowOps: 20,21,SetXProp
-XTerm.vt100.internalBorder:     0
-XTerm.borderWidth:              0
-XTerm.vt100.cursorBlink:        false
-XTerm.vt100.cursorUnderLine:    true
-XTerm.vt100.highlightColorMode: true
+Xcursor.theme:                  catppuccin-frappe-pink-cursors
+Xcursor.size:                   16
 
-! Keybindings
-XTerm.vt100.translations: #override \n\
+*termName:                      xterm-256color
+*VT100.locale:                  true
+*VT100.renderFont:              true
+*VT100.faceName:                monospace
+*VT100.faceSize:                11
+*VT100.boldMode:                false
+*VT100.saveLines:               10000
+*VT100.scrollBar:               false
+*VT100.scrollTtyOutput:         false
+*VT100.scrollKey:               true
+*VT100.bellIsUrgent:            true
+*VT100.metaSendsEscape:         true
+*VT100.altSendsEscape:          true
+*VT100.selectToClipboard:       true
+*VT100.disallowedWindowOps:     20,21,SetXProp
+*VT100.internalBorder:          0
+*borderWidth:                   0
+*VT100.cursorBlink:             false
+*VT100.cursorUnderLine:         true
+
+*VT100.highlightColorMode:      true
+*VT100.highlightSelection:      false
+*VT100.highlightReverse:        false
+*VT100.highlightColor:          #f5c2e7
+*VT100.highlightTextColor:      #11111b
+
+*VT100.translations: #override \n\
     Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
     Ctrl Shift <Key>V: insert-selection(CLIPBOARD) \n\
     Ctrl <Key>plus: larger-vt-font() \n\
     Ctrl <Key>minus: smaller-vt-font() \n\
     Ctrl <Key>0: set-vt-font(d)
 
-! Ivan Aivazovsky Maritime Colors
-XTerm*background:               #12161f
-XTerm*foreground:               #cfd2cc
-XTerm*cursorColor:              #d8c690
-XTerm*pointerColor:             #d8c690
-XTerm*pointerColorBackground:   #12161f
-XTerm*highlightColor:           #d8c690
-XTerm*highlightTextColor:       #12161f
+*background:                    #1e1e2e
+*foreground:                    #cdd6f4
+*cursorColor:                   #f5c2e7
+*pointerColor:                  #f5c2e7
+*pointerColorBackground:        #1e1e2e
+*highlightColor:                #f5c2e7
+*highlightTextColor:            #11111b
 
-! Palette
-XTerm*color0:                   #1e2531
-XTerm*color8:                   #445063
-XTerm*color1:                   #b8685c
-XTerm*color9:                   #d17d71
-XTerm*color2:                   #6f8a82
-XTerm*color10:                  #87a39b
-XTerm*color3:                   #d8c690
-XTerm*color11:                  #e8d8a7
-XTerm*color4:                   #68829e
-XTerm*color12:                  #819cb8
-XTerm*color5:                   #8c7a96
-XTerm*color13:                  #a592b0
-XTerm*color6:                   #689199
-XTerm*color14:                  #81abb3
-XTerm*color7:                   #aeb4b0
-XTerm*color15:                  #e6e9e4
+*color0:                        #45475a
+*color8:                        #585b70
+*color1:                        #f38ba8
+*color9:                        #f38ba8
+*color2:                        #a6e3a1
+*color10:                       #a6e3a1
+*color3:                        #f9e2af
+*color11:                       #f9e2af
+*color4:                        #89b4fa
+*color12:                       #89b4fa
+*color5:                        #f5c2e7
+*color13:                       #f5c2e7
+*color6:                        #94e2d5
+*color14:                       #94e2d5
+*color7:                        #bac2de
+*color15:                       #a6adc8

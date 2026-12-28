@@ -8,5 +8,5 @@ pipewire &
 pipewire-pulse &
 (sleep 0.5 && wireplumber) &
 
-xbg ~/slatewm/slate.jpg &
-exec slatewm
+xsetroot -solid "#1e1e2e"
+exec lswm
