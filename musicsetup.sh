@@ -1,50 +1,39 @@
 #!/bin/sh
 set -e
 
+[ "$(id -u)" -eq 0 ] && su="" || { command -v doas >/dev/null 2>&1 && su="doas" || su="sudo"; }
+
+pkgs="cmus yt-dlp ffmpeg"
 if command -v pacman >/dev/null 2>&1; then
-    sudo pacman -S --needed --noconfirm cmus yt-dlp ffmpeg
+    $su pacman -S --needed --noconfirm $pkgs
 elif command -v apt-get >/dev/null 2>&1; then
-    sudo apt-get update && sudo apt-get install -y cmus yt-dlp ffmpeg
+    $su apt-get update && $su apt-get install -y $pkgs
 elif command -v dnf >/dev/null 2>&1; then
-    sudo dnf install -y cmus yt-dlp ffmpeg
+    $su dnf install -y $pkgs
 elif command -v apk >/dev/null 2>&1; then
-    sudo apk add cmus yt-dlp ffmpeg
+    $su apk add $pkgs
 fi
 
 mkdir -p "$HOME/Music" "$HOME/.local/bin"
 
 cat << 'EOF' > "$HOME/.local/bin/getyt"
 #!/bin/sh
-url="$1"
-folder="${2:-downloads}"
+[ -z "$1" ] && echo "Usage: getyt <url_or_id> [folder]" && exit 1
 
-if [ -z "$url" ]; then
-    echo "Usage: getyt <url_or_id> [folder_name]"
-    exit 1
-fi
-
-dest="$HOME/Music/$folder"
+dest="$HOME/Music/${2:-downloads}"
 mkdir -p "$dest"
 
 yt-dlp -x --audio-format mp3 --audio-quality 0 --split-chapters \
     -o "chapter:$dest/%(section_number)02d - %(section_title)s.%(ext)s" \
     -o "$dest/%(title)s.%(ext)s" \
     --exec "after_video:sh -c 'set -- \"$dest/01 - \"*; [ -e \"\$1\" ] && rm -f \"\$2\"' _ \"\$0\" {}" \
-    "$url"
+    "$1"
 
-if pgrep -x cmus >/dev/null 2>&1; then
-    cmus-remote -C "add $dest"
-fi
+pgrep -x cmus >/dev/null && cmus-remote -C "add $dest"
 EOF
-
 chmod +x "$HOME/.local/bin/getyt"
 
 for rc in "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zshrc"; do
-    if [ -f "$rc" ] && ! grep -q '\.local/bin' "$rc"; then
-        printf '\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$rc"
-    fi
+    [ -f "$rc" ] && ! grep -q '\.local/bin' "$rc" && printf '\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$rc"
 done
-
-if command -v fish >/dev/null 2>&1; then
-    fish -c 'fish_add_path ~/.local/bin'
-fi
+command -v fish >/dev/null 2>&1 && fish -c 'fish_add_path ~/.local/bin'
